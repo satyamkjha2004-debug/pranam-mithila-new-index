@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pranam Mithila — Fast Hyperlocal Delivery in Singhiya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    :root {
+      --maroon: #801830;
+      --maroon-light: #9E2A45;
+      --blush: #FDF2F4;
+      --teal: #0D9488;
+      --aqua: #2DD4BF;
+      --mint: #F0FDFA;
+      --ink: #1F2937;
+      --muted: #6B7280;
+      --card: rgba(255, 255, 255, 0.92);
+      --border: rgba(128, 24, 48, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: linear-gradient(180deg, var(--blush) 0%, #FFFFFF 28%, var(--mint) 100%); color: var(--ink); min-height: 100vh; padding-bottom: 92px; }
+    .pill { border-radius: 9999px !important; }
+    button { cursor: pointer; border: none; transition: all .2s ease; font-weight: 600; }
+    button:active { transform: scale(0.97); }
+    .hidden { display: none !important; }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,0.88); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); padding: 10px 14px; }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1100px; margin: 0 auto; }
+    .brand-left { display: flex; align-items: center; gap: 10px; }
+    .hamburger { width: 40px; height: 40px; background: var(--blush); color: var(--maroon); display: flex; align-items: center; justify-content: center; font-size: 20px; border-radius: 9999px; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--maroon); background: #fff; }
+    .brand-title { font-size: 16px; font-weight: 800; color: var(--maroon); line-height: 1.1; }
+    .loc-sub { font-size: 11px; color: var(--teal); font-weight: 600; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+    /* Sliding Language Pill Toggle (Left: Hindi, Right: English) */
+    .lang-toggle { position: relative; display: flex; align-items: center; width: 106px; height: 32px; background: var(--blush); border: 1.5px solid var(--maroon); border-radius: 9999px; padding: 2px; cursor: pointer; user-select: none; }
+    .lang-ball { position: absolute; top: 2px; left: 2px; width: 50px; height: 26px; background: linear-gradient(135deg, var(--maroon), var(--maroon-light)); border-radius: 9999px; transition: transform .25s cubic-bezier(.4,0,.2,1); z-index: 1; }
+    .lang-toggle.en .lang-ball { transform: translateX(50px); }
+    .lang-opt { flex: 1; text-align: center; font-size: 11px; font-weight: 700; z-index: 2; transition: color .2s; color: var(--maroon); }
+    .lang-toggle.hi .lang-opt.hi, .lang-toggle.en .lang-opt.en { color: #fff; }
+
+    /* Search & Banner */
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px 14px; }
+    .search-bar { display: flex; align-items: center; background: #fff; border: 1.5px solid rgba(13,148,136,0.25); border-radius: 9999px; padding: 8px 16px; gap: 8px; box-shadow: 0 4px 16px rgba(128,24,48,0.06); margin-bottom: 12px; }
+    .search-bar input { border: none; outline: none; width: 100%; font-size: 14px; background: transparent; }
+    .geo-banner { padding: 10px 16px; border-radius: 9999px; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .geo-ok { background: var(--mint); color: var(--teal); border: 1px solid rgba(13,148,136,0.25); }
+    .geo-block { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+    .notice-bar { background: linear-gradient(135deg, rgba(128,24,48,0.08), rgba(13,148,136,0.08)); border: 1px solid var(--border); color: var(--maroon); padding: 8px 14px; border-radius: 14px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+
+    .sec-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
+    .sec-title { font-size: 16px; font-weight: 800; color: var(--maroon); }
+    .sec-sub { font-size: 12px; color: var(--teal); font-weight: 600; }
+
+    /* Round Transparent Sliding Category Balls */
+    .cat-strip { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 12px; scrollbar-width: none; }
+    .cat-strip::-webkit-scrollbar { display: none; }
+    .cat-ball-wrap { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 76px; cursor: pointer; }
+    .cat-ball { width: 68px; height: 68px; border-radius: 50%; background: rgba(255,255,255,0.45); backdrop-filter: blur(8px); border: 2px solid rgba(13,148,136,0.35); box-shadow: 0 6px 16px rgba(13,148,136,0.12), inset 0 0 14px rgba(255,255,255,0.7); overflow: hidden; display: flex; align-items: center; justify-content: center; transition: transform .2s, border-color .2s; }
+    .cat-ball img { width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
+    .cat-ball-wrap.active .cat-ball { border-color: var(--maroon); transform: scale(1.06); box-shadow: 0 6px 18px rgba(128,24,48,0.22); }
+    .cat-label { font-size: 11px; font-weight: 700; text-align: center; margin-top: 6px; color: var(--ink); line-height: 1.2; }
+
+    /* Square Trending Product Boxes with Shop Name Below */
+    .prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .prod-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.04); display: flex; flex-direction: column; }
+    .prod-img-box { width: 100%; aspect-ratio: 1 / 1; background: var(--blush); position: relative; overflow: hidden; }
+    .prod-img-box img { width: 100%; height: 100%; object-fit: cover; }
+    .prod-body { padding: 10px; display: flex; flex-direction: column; flex: 1; }
+    .prod-name { font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.25; margin-bottom: 3px; }
+    .prod-shop { font-size: 11px; color: var(--teal); font-weight: 700; margin-bottom: 8px; }
+    .prod-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+    .price-tag { font-size: 14px; font-weight: 800; color: var(--maroon); }
+    .btn-add { background: var(--blush); color: var(--maroon); border: 1.5px solid var(--maroon); padding: 5px 14px; font-size: 12px; border-radius: 9999px; }
+    .qty-ctrl { display: flex; align-items: center; gap: 8px; background: var(--maroon); color: #fff; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 700; }
+    .qty-ctrl button { background: transparent; color: #fff; font-size: 14px; padding: 0 3px; }
+
+    /* 20mm x 20mm Compact Shop Tiles */
+    .shop-mini-strip { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 10px; scrollbar-width: none; }
+    .shop-mini-strip::-webkit-scrollbar { display: none; }
+    .shop-20mm-wrap { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    .shop-20mm { width: 20mm; height: 20mm; border-radius: 14px; overflow: hidden; border: 2px solid var(--teal); box-shadow: 0 4px 10px rgba(13,148,136,0.16); background: #fff; }
+    .shop-20mm img { width: 100%; height: 100%; object-fit: cover; }
+    .shop-20mm-name { width: 22mm; font-size: 10px; font-weight: 700; text-align: center; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Zomato-Style Shop Banners */
+    .shop-banners { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 8px; }
+    .zomato-card { background: #fff; border-radius: 20px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 8px 22px rgba(128,24,48,0.07); cursor: pointer; transition: transform .2s; }
+    .zomato-card:hover { transform: translateY(-2px); }
+    .zomato-header { position: relative; height: 155px; background: var(--blush); }
+    .zomato-header img { width: 100%; height: 100%; object-fit: cover; }
+    .zomato-badge { position: absolute; top: 10px; left: 10px; background: rgba(128,24,48,0.9); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 9999px; backdrop-filter: blur(6px); }
+    .zomato-rating { position: absolute; bottom: 10px; right: 10px; background: var(--teal); color: #fff; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 9999px; }
+    .zomato-body { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .zomato-name { font-size: 16px; font-weight: 800; color: var(--ink); }
+    .zomato-tag { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .zomato-eta { font-size: 11px; font-weight: 700; color: var(--maroon); background: var(--blush); padding: 5px 10px; border-radius: 9999px; white-space: nowrap; }
+
+    /* Left Slide-Out Drawer */
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 90; backdrop-filter: blur(2px); }
+    .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 275px; background: #fff; z-index: 100; padding: 18px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 8px 0 30px rgba(0,0,0,0.18); transform: translateX(-100%); transition: transform .25s ease; }
+    .drawer.open { transform: translateX(0); }
+    .drawer-item { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 9999px; font-size: 14px; font-weight: 700; color: var(--ink); background: transparent; text-align: left; width: 100%; }
+    .drawer-item.active, .drawer-item:hover { background: var(--blush); color: var(--maroon); }
+
+    /* Sticky Bottom Cart Bar */
+    .cart-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 560px; background: linear-gradient(135deg, var(--maroon), var(--maroon-light)); color: #fff; padding: 12px 18px; border-radius: 9999px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 10px 28px rgba(128,24,48,0.35); z-index: 60; cursor: pointer; }
+
+    /* Modals with Top-Left Cross Close Button */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 110; display: flex; align-items: flex-end; justify-content: center; backdrop-filter: blur(3px); }
+    .modal-card { background: #fff; width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; border-radius: 26px 26px 0 0; padding: 18px 18px 26px; position: relative; }
+    @media (min-width: 640px) { .modal-bg { align-items: center; } .modal-card { border-radius: 26px; } }
+    .modal-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .close-x { width: 34px; height: 34px; border-radius: 9999px; background: var(--blush); color: var(--maroon); font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* Forms & Buttons */
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea, .field select { width: 100%; padding: 10px 14px; border: 1.5px solid #E5E7EB; border-radius: 14px; font-size: 14px; outline: none; }
+    .field input:focus { border-color: var(--teal); }
+    .btn-primary { background: linear-gradient(135deg, var(--maroon), var(--maroon-light)); color: #fff; padding: 12px 20px; border-radius: 9999px; font-size: 14px; width: 100%; box-shadow: 0 6px 16px rgba(128,24,48,0.25); }
+    .btn-teal { background: linear-gradient(135deg, var(--teal), #14B8A6); color: #fff; padding: 12px 20px; border-radius: 9999px; font-size: 14px; width: 100%; box-shadow: 0 6px 16px rgba(13,148,136,0.25); }
+    .pay-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+    /* Half-Pill Mithila AI Button */
+    .ai-half-pill { position: fixed; right: 0; bottom: 86px; z-index: 70; background: linear-gradient(135deg, var(--teal), var(--maroon)); color: #fff; padding: 10px 14px 10px 16px; border-radius: 9999px 0 0 9999px; font-size: 13px; font-weight: 800; box-shadow: -4px 6px 20px rgba(128,24,48,0.28); display: flex; align-items: center; gap: 6px; }
+    .chat-box { height: 260px; overflow-y: auto; background: #F9FAFB; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .msg { max-width: 82%; padding: 8px 13px; border-radius: 16px; font-size: 13px; line-height: 1.4; }
+    .msg.me { align-self: flex-end; background: var(--maroon); color: #fff; }
+    .msg.other { align-self: flex-start; background: var(--mint); color: var(--ink); border: 1px solid rgba(13,148,136,0.2); }
+
+    #trackMap, #pinMap { width: 100%; height: 230px; border-radius: 18px; border: 1.5px solid var(--border); margin: 10px 0; }
+    .bill-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+    .bill-total { border-top: 1.5px dashed #E5E7EB; margin-top: 6px; padding-top: 8px; font-weight: 800; font-size: 15px; color: var(--maroon); }
+    .step-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .step-pill { padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; background: #F3F4F6; color: var(--muted); }
+    .step-pill.done { background: var(--teal); color: #fff; }
+    .recover-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-top">
+      <div class="brand-left">
+        <button class="hamburger" onclick="toggleDrawer(true)">☰</button>
+        <img class="brand-logo" src="https://drive.google.com/thumbnail?id=1v4f5HEoL-z8XFBMiFfZheZdw9CTzPQGY&sz=w400" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%23801830%22/><text x=%2250%22 y=%2262%22 font-size=%2240%22 fill=%22white%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22>PM</text></svg>'" alt="Pranam Mithila" />
+        <div>
+          <div class="brand-title">Pranam Mithila</div>
+          <div class="loc-sub" onclick="openPinModal()">📍 <span id="headerLocText">Singhiya, Bihar</span></div>
+        </div>
+      </div>
+
+      <!-- Hindi (Left) / English (Right) Sliding Pill Toggle -->
+      <div id="langToggle" class="lang-toggle en" onclick="toggleLang()">
+        <div class="lang-ball"></div>
+        <div class="lang-opt hi">हिंदी</div>
+        <div class="lang-opt en">EN</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Drawer (Customer Only) -->
+  <div id="drawerBg" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
+  <aside id="drawer" class="drawer">
+    <div class="modal-top">
+      <button class="close-x" onclick="toggleDrawer(false)">✕</button>
+      <strong style="color:var(--maroon);font-size:16px;">Pranam Mithila</strong>
+    </div>
+    <button class="drawer-item active" onclick="switchView('home')" data-i18n="navHome">🏠 Home / Shops</button>
+    <button class="drawer-item" onclick="switchView('orders')" data-i18n="navOrders">📦 My Orders</button>
+    <button class="drawer-item" onclick="switchView('track')" data-i18n="navTrack">🛵 Live Track Order</button>
+    <button class="drawer-item" onclick="openPinModal();toggleDrawer(false)" data-i18n="navAddress">📍 Saved Address</button>
+    <button class="drawer-item" onclick="switchView('help')" data-i18n="navHelp">💬 Help & Support</button>
+    <div style="margin-top:auto;padding:12px;background:var(--blush);border-radius:16px;font-size:12px;">
+      <div style="font-weight:800;color:var(--maroon);" data-i18n="supportHead">Customer Support</div>
+      <div>📞 92880 84586</div>
+      <div>✉️ help@pranammithila.store</div>
+    </div>
+  </aside>
+
+  <!-- MAIN VIEWS -->
+  <main class="container">
+    <!-- Geofence Banner -->
+    <div id="geoBanner" class="geo-banner geo-ok">
+      <span id="geoText">Checking Singhiya 6 km delivery zone...</span>
+      <button class="pill" style="background:#fff;color:var(--maroon);padding:4px 10px;font-size:11px;" onclick="openPinModal()" data-i18n="changePin">Change Pin</button>
+    </div>
+
+    <!-- Broadcast Notice -->
+    <div id="noticeBar" class="notice-bar hidden"></div>
+
+    <!-- HOME VIEW -->
+    <section id="view-home">
+      <div class="search-bar">
+        <span>🔍</span>
+        <input id="searchInput" type="text" placeholder="Search makhana, paneer, sweets, shops..." oninput="renderHome()" />
+      </div>
+
+      <!-- 1. Round Transparent Sliding Category Balls -->
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="catTitle">Shop by Category</div>
+        <div class="sec-sub" id="clearCatBtn" onclick="selectCategory('')" style="cursor:pointer;"></div>
+      </div>
+      <div id="catStrip" class="cat-strip"></div>
+
+      <!-- 2. Square Trending Products with Shop Name Below -->
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="trendTitle">Trending Near You</div>
+        <div class="sec-sub" id="etaBadge">⏱️ 15–20 mins</div>
+      </div>
+      <div id="trendingGrid" class="prod-grid"></div>
+
+      <!-- 3. 20mm x 20mm Compact Shop Tiles -->
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="quickShops">Quick Shops</div>
+      </div>
+      <div id="shopMiniStrip" class="shop-mini-strip"></div>
+
+      <!-- 4. Zomato-Style Shop Banners (Best-Selling Product as Header) -->
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="allShops">Featured Shops in Singhiya</div>
+      </div>
+      <div id="shopBanners" class="shop-banners"></div>
+    </section>
+
+    <!-- SHOP MENU VIEW -->
+    <section id="view-shop" class="hidden">
+      <button class="pill" style="background:var(--blush);color:var(--maroon);padding:6px 14px;margin-bottom:10px;" onclick="switchView('home')" data-i18n="backHome">← Back to Shops</button>
+      <div id="shopDetailHeader"></div>
+      <div id="shopProductsGrid" class="prod-grid" style="margin-top:12px;"></div>
+    </section>
+
+    <!-- MY ORDERS VIEW -->
+    <section id="view-orders" class="hidden">
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="navOrders">📦 My Orders</div>
+        <button class="pill" style="background:var(--teal);color:#fff;padding:6px 14px;font-size:12px;" onclick="loadMyOrders()" data-i18n="refresh">Refresh</button>
+      </div>
+
+      <!-- New-Device Recovery Box (shown when device has no token or toggled open) -->
+      <div id="recoverBox" class="recover-card hidden">
+        <div style="font-size:13px;font-weight:800;color:var(--maroon);margin-bottom:4px;">📱 Recover Orders on This Device</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Enter your 10-digit phone number and any previous Order ID (e.g. PM123456) to link your orders to this phone.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="recoverPhone" type="tel" maxlength="10" placeholder="10-digit phone" style="flex:1;min-width:130px;padding:9px 12px;border:1.5px solid #E5E7EB;border-radius:14px;font-size:13px;" />
+          <input id="recoverOrderId" type="text" placeholder="Order ID (e.g. PM123456)" style="flex:1;min-width:140px;padding:9px 12px;border:1.5px solid #E5E7EB;border-radius:14px;font-size:13px;text-transform:uppercase;" />
+          <button class="pill" style="background:var(--maroon);color:#fff;padding:9px 16px;font-size:12px;" onclick="recoverMyOrders()">Recover</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+        <button type="button" style="background:transparent;color:var(--teal);font-size:12px;text-decoration:underline;" onclick="document.getElementById('recoverBox').classList.toggle('hidden')">On a new device? Link with Order ID</button>
+      </div>
+
+      <div id="ordersList" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </section>
+
+    <!-- LIVE TRACK VIEW -->
+    <section id="view-track" class="hidden">
+      <div class="sec-head">
+        <div class="sec-title" data-i18n="liveTrackTitle">🛵 Live Order Tracking</div>
+      </div>
+      <div class="field" style="display:flex;gap:8px;">
+        <input id="trackOrderIdInput" type="text" placeholder="Enter Order ID (e.g. PM123456)" />
+        <button class="pill" style="background:var(--maroon);color:#fff;padding:0 18px;" onclick="startLiveTracking()" data-i18n="trackBtn">Track</button>
+      </div>
+      <div id="trackDetails"></div>
+      <div id="trackMap" class="hidden"></div>
+    </section>
+
+    <!-- HELP & SUPPORT CHAT VIEW -->
+    <section id="view-help" class="hidden">
+      <div class="sec-head"><div class="sec-title" data-i18n="navHelp">💬 Help & Support</div></div>
+      <div style="background:#fff;padding:16px;border-radius:20px;border:1px solid var(--border);margin-bottom:14px;">
+        <p style="font-size:14px;font-weight:700;color:var(--maroon);">Pranam Mithila Support Desk</p>
+        <p style="font-size:13px;margin:6px 0;">📞 <a href="tel:9288084586" style="color:var(--teal);font-weight:700;">92880 84586</a> &nbsp;|&nbsp; ✉️ help@pranammithila.store</p>
+      </div>
+      <div style="background:#fff;padding:14px;border-radius:20px;border:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-weight:700;font-size:14px;" data-i18n="chatManager">Chat with Manager</div>
+          <button class="pill" style="background:var(--mint);color:var(--teal);padding:4px 10px;font-size:11px;" onclick="loadCustomerChats()">↻ Refresh</button>
+        </div>
+        <div id="custChatBox" class="chat-box">
+          <div class="msg other">🙏 Namaste! Send a message below to chat directly with the Pranam Mithila Manager.</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input id="custChatInput" type="text" placeholder="Type message..." style="flex:1;padding:10px 14px;border:1.5px solid #E5E7EB;border-radius:9999px;" onkeydown="if(event.key==='Enter')sendCustomerChat()" />
+          <button class="pill" style="background:var(--maroon);color:#fff;padding:0 18px;" onclick="sendCustomerChat()" data-i18n="send">Send</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Cart Bar -->
+  <div id="cartBar" class="cart-bar hidden" onclick="openCartModal()">
+    <div>
+      <div style="font-size:12px;opacity:0.9;" id="cartBarCount">0 items</div>
+      <div style="font-size:16px;font-weight:800;" id="cartBarTotal">₹0</div>
+    </div>
+    <div style="font-weight:800;font-size:14px;" data-i18n="viewCart">View Cart →</div>
+  </div>
+
+  <!-- Mithila AI Half-Pill Floating Trigger -->
+  <button class="ai-half-pill" onclick="openAiModal()">✨ Mithila AI</button>
+
+  <!-- CART & CHECKOUT MODAL -->
+  <div id="cartModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <button class="close-x" onclick="closeModal('cartModal')">✕</button>
+        <h3 style="color:var(--maroon);" data-i18n="yourCart">Your Cart & Checkout</h3>
+      </div>
+      <div id="cartItemsList" style="margin-bottom:12px;"></div>
+
+      <!-- Promo Code -->
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input id="promoInput" type="text" placeholder="Promo Code (e.g. MITHILA20)" style="flex:1;padding:9px 14px;border:1.5px solid #E5E7EB;border-radius:9999px;text-transform:uppercase;" />
+        <button class="pill" style="background:var(--teal);color:#fff;padding:0 16px;" onclick="applyPromo()" data-i18n="apply">Apply</button>
+      </div>
+      <div id="promoMsg" style="font-size:12px;margin-bottom:8px;font-weight:600;"></div>
+
+      <!-- Itemized Bill -->
+      <div id="billSummary" style="background:var(--blush);padding:12px 14px;border-radius:16px;margin-bottom:14px;"></div>
+
+      <!-- Mandatory Customer Details -->
+      <div class="field">
+        <label data-i18n="lblName">Full Name *</label>
+        <input id="custName" type="text" placeholder="Enter your name" />
+      </div>
+      <div class="field">
+        <label data-i18n="lblPhone">10-Digit Mobile Number *</label>
+        <input id="custPhone" type="tel" maxlength="10" placeholder="10-digit phone number" />
+      </div>
+      <div class="field">
+        <label data-i18n="lblAddress">Complete Delivery Address (Singhiya) *</label>
+        <textarea id="custAddress" rows="2" placeholder="House/Landmark, Village/Ward, Singhiya"></textarea>
+      </div>
+
+      <!-- Two Separate Payment Pills: Pay Online & COD -->
+      <div class="pay-pills">
+        <button class="btn-primary" onclick="checkout('ONLINE')" data-i18n="payOnline">💳 Pay Online</button>
+        <button id="codBtn" class="btn-teal" onclick="checkout('COD')" data-i18n="payCod">💵 Cash on Delivery</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCATION PIN MODAL -->
+  <div id="pinModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <button class="close-x" onclick="closeModal('pinModal')">✕</button>
+        <h3 style="color:var(--maroon);" data-i18n="pinTitle">Set Delivery Location</h3>
+      </div>
+      <button class="btn-teal" style="margin-bottom:8px;" onclick="detectGps()" data-i18n="useGps">📡 Use My Current GPS</button>
+      <div id="pinMap"></div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px;" data-i18n="pinHint">Tap anywhere on the map to move your delivery pin.</p>
+      <button class="btn-primary" onclick="closeModal('pinModal')" data-i18n="confirmLoc">Confirm Location</button>
+    </div>
+  </div>
+
+  <!-- RETURN / COMPLAIN MODAL -->
+  <div id="complaintModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <button class="close-x" onclick="closeModal('complaintModal')">✕</button>
+        <h3 style="color:var(--maroon);" data-i18n="returnComplainTitle">Return / Complain</h3>
+      </div>
+      <input type="hidden" id="compOrderId" />
+      <div class="field">
+        <label data-i18n="issueType">Issue Type</label>
+        <select id="compType">
+          <option value="RETURN">Return Request</option>
+          <option value="COMPLAINT">Quality / Delivery Complaint</option>
+          <option value="REFUND">Missing Item / Refund</option>
+        </select>
+      </div>
+      <div class="field">
+        <label data-i18n="describeIssue">Describe your issue *</label>
+        <textarea id="compReason" rows="3" placeholder="Tell us what went wrong..."></textarea>
+      </div>
+      <button class="btn-primary" onclick="submitComplaint()" data-i18n="submitTicket">Submit Request</button>
+    </div>
+  </div>
+
+  <!-- MITHILA AI MODAL -->
+  <div id="aiModal" class="modal-bg hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <button class="close-x" onclick="closeModal('aiModal')">✕</button>
+        <h3 style="color:var(--maroon);">✨ Mithila AI</h3>
+      </div>
+      <div id="aiChatBox" class="chat-box">
+        <div class="msg other">🙏 Namaste! I am Mithila AI. Ask me about snacks, makhana, delivery charges, or your order in Hindi or English!</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input id="aiInput" type="text" placeholder="Ask Mithila AI..." style="flex:1;padding:10px 14px;border:1.5px solid #E5E7EB;border-radius:9999px;" onkeydown="if(event.key==='Enter')askAi()" />
+        <button class="pill" style="background:var(--teal);color:#fff;padding:0 18px;" onclick="askAi()" data-i18n="send">Send</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbw1kfmMhri7yL9hQml63_9rvbmt4-oot6K-sUur467TVEJ7PCkfVxfRNlml6WMMKOLFv5Q/exec";
+const RAZORPAY_KEY_ID = "rzp_live_TKYQRoDR1e2Mch";
+let CENTER_LAT = 25.8412059;
+let CENTER_LNG = 86.1608272;
+let RADIUS_KM = 6;
+
+const I18N = {
+  en: {
+    navHome: "🏠 Home / Shops", navOrders: "📦 My Orders", navTrack: "🛵 Live Track Order",
+    navAddress: "📍 Saved Address", navHelp: "💬 Help & Support", supportHead: "Customer Support",
+    changePin: "Change Pin", catTitle: "Shop by Category", trendTitle: "Trending Near You",
+    quickShops: "Quick Shops", allShops: "Featured Shops in Singhiya", backHome: "← Back to Shops",
+    refresh: "Refresh", liveTrackTitle: "🛵 Live Order Tracking", trackBtn: "Track",
+    chatManager: "Chat with Manager", send: "Send", viewCart: "View Cart →", yourCart: "Your Cart & Checkout",
+    apply: "Apply", lblName: "Full Name *", lblPhone: "10-Digit Mobile Number *",
+    lblAddress: "Complete Delivery Address (Singhiya) *", payOnline: "💳 Pay Online",
+    payCod: "💵 Cash on Delivery", pinTitle: "Set Delivery Location", useGps: "📡 Use My Current GPS",
+    pinHint: "Tap anywhere on the map to move your delivery pin.", confirmLoc: "Confirm Location",
+    returnComplainTitle: "Return / Complain", issueType: "Issue Type", describeIssue: "Describe your issue *",
+    submitTicket: "Submit Request", add: "+ ADD", freeDel: "FREE",
+    geoOut: "Sorry! Pranam Mithila currently delivers within {r} km of Singhiya Hanuman Mandir only.",
+    geoIn: "Delivering to Singhiya ({d} km) • Free delivery on ₹199+"
+  },
+  hi: {
+    navHome: "🏠 होम / दुकानें", navOrders: "📦 मेरे ऑर्डर", navTrack: "🛵 लाइव ऑर्डर ट्रैक",
+    navAddress: "📍 मेरा पता", navHelp: "💬 सहायता और संपर्क", supportHead: "ग्राहक सहायता",
+    changePin: "पिन बदलें", catTitle: "श्रेणी चुनें", trendTitle: "ट्रेंडिंग उत्पाद",
+    quickShops: "तेज़ दुकानें", allShops: "सिंघिया की प्रमुख दुकानें", backHome: "← वापस दुकानें देखें",
+    refresh: "रिफ्रेश", liveTrackTitle: "🛵 लाइव ऑर्डर ट्रैकिंग", trackBtn: "ट्रैक करें",
+    chatManager: "मैनेजर से चैट करें", send: "भेजें", viewCart: "कार्ट देखें →", yourCart: "आपका कार्ट और चेकआउट",
+    apply: "लगाएं", lblName: "पूरा नाम *", lblPhone: "10-अंकों का मोबाइल नंबर *",
+    lblAddress: "पूरा डिलीवरी पता (सिंघिया) *", payOnline: "💳 ऑनलाइन भुगतान",
+    payCod: "💵 कैश ऑन डिलीवरी", pinTitle: "डिलीवरी लोकेशन चुनें", useGps: "📡 मेरा GPS लोकेशन लें",
+    pinHint: "अपना पिन सेट करने के लिए मैप पर कहीं भी टैप करें।", confirmLoc: "लोकेशन कन्फर्म करें",
+    returnComplainTitle: "रिटर्न / शिकायत", issueType: "समस्या का प्रकार", describeIssue: "अपनी समस्या लिखें *",
+    submitTicket: "रिक्वेस्ट भेजें", add: "+ जोड़ें", freeDel: "मुफ़्त",
+    geoOut: "क्षमा करें! प्रणाम मिथिला अभी सिंघिया हनुमान मंदिर से केवल {r} किमी के अंदर डिलीवरी करता है।",
+    geoIn: "सिंघिया डिलीवरी ({d} किमी) • ₹199+ पर मुफ़्त डिलीवरी"
+  }
+};
+
+let state = {
+  lang: "en",
+  settings: { platformFee: 2, freeDeliveryMin: 199, deliveryRatePerKm: 10, codEnabled: true, showPhoneNumbers: false },
+  userLat: CENTER_LAT, userLng: CENTER_LNG, distanceKm: 0.5, pinned: false, busy: false,
+  selectedCat: "", activeShopId: "", appliedPromo: null,
+  cart: JSON.parse(localStorage.getItem("pm_cart") || "[]"),
+  myOrders: [],
+  categories: [
+    { CategoryId: "CAT1", NameEn: "Makhana & Snacks", NameHi: "मखाना और स्नैक्स", ImageUrl: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?auto=format&fit=crop&w=400&q=80" },
+    { CategoryId: "CAT2", NameEn: "Mithila Sweets", NameHi: "मिथिला मिठाई", ImageUrl: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80" },
+    { CategoryId: "CAT3", NameEn: "Dairy & Paneer", NameHi: "डेयरी और पनीर", ImageUrl: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=400&q=80" },
+    { CategoryId: "CAT4", NameEn: "Spices & Achaar", NameHi: "मसाले और अचार", ImageUrl: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=400&q=80" },
+    { CategoryId: "CAT5", NameEn: "Hot Street Food", NameHi: "गरमा-गरम नाश्ता", ImageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=80" },
+    { CategoryId: "CAT6", NameEn: "Daily Essentials", NameHi: "रोज़ाना ज़रूरतें", ImageUrl: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80" }
+  ],
+  shops: [
+    { ShopId: "SHOP1", Name: "Pranam Mithila Kitchen", Tagline: "Authentic Makhana, Achaar & Spices", PrepMins: 12, Rating: "4.9", BannerImageUrl: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?auto=format&fit=crop&w=600&q=80", LogoImageUrl: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?auto=format&fit=crop&w=300&q=80", BestSellerTitle: "Peri Peri Roasted Makhana" },
+    { ShopId: "SHOP2", Name: "Vrinda Milk Farm", Tagline: "Pure Singhiya Cow Milk & Malai Paneer", PrepMins: 10, Rating: "4.8", BannerImageUrl: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=600&q=80", LogoImageUrl: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=300&q=80", BestSellerTitle: "Fresh Malai Paneer (250g)" },
+    { ShopId: "SHOP3", Name: "Mithila Mishthan Bhandar", Tagline: "Pure Ghee Khoya Laddu & Traditional Sweets", PrepMins: 15, Rating: "4.7", BannerImageUrl: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=600&q=80", LogoImageUrl: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80", BestSellerTitle: "Desi Ghee Khoya Laddu" },
+    { ShopId: "SHOP4", Name: "Singhiya Chaupal Snacks", Tagline: "Hot Veg Samosa & Crispy Biscuits", PrepMins: 14, Rating: "4.6", BannerImageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80", LogoImageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=300&q=80", BestSellerTitle: "Crispy Veg Samosa (4 pcs)" }
+  ],
+  products: [
+    { ProductId: "PRD1", ShopId: "SHOP1", CategoryId: "CAT1", Name: "Peri Peri Makhana (100g)", SellingPrice: 129, ImageUrl: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?auto=format&fit=crop&w=500&q=80", IsTrending: true },
+    { ProductId: "PRD2", ShopId: "SHOP1", CategoryId: "CAT4", Name: "Mix Achaar (400g)", SellingPrice: 159, ImageUrl: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=500&q=80", IsTrending: true },
+    { ProductId: "PRD3", ShopId: "SHOP2", CategoryId: "CAT3", Name: "Fresh Malai Paneer (250g)", SellingPrice: 99, ImageUrl: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=500&q=80", IsTrending: true },
+    { ProductId: "PRD5", ShopId: "SHOP3", CategoryId: "CAT2", Name: "Khoya Laddu (500g)", SellingPrice: 249, ImageUrl: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=500&q=80", IsTrending: true },
+    { ProductId: "PRD6", ShopId: "SHOP4", CategoryId: "CAT5", Name: "Crispy Veg Samosa (4 pcs)", SellingPrice: 60, ImageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=500&q=80", IsTrending: true },
+    { ProductId: "PRD8", ShopId: "SHOP4", CategoryId: "CAT6", Name: "Masala Kaju Biscuits", SellingPrice: 85, ImageUrl: "https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=500&q=80", IsTrending: true }
+  ],
+  promos: [{ Code: "MITHILA20", Type: "FLAT", Value: 20, MinCart: 199, MaxDiscount: 20 }]
+};
+
+let pinMap, pinMarker, trackMap, riderMarker, custMarker, trackTimer, chatTimer;
+
+function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || key; }
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const r = d => d * Math.PI / 180;
+  const a = Math.sin(r(lat2-lat1)/2)**2 + Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(r(lon2-lon1)/2)**2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+const FALLBACK_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#FDECEF"/><text x="60" y="72" font-size="46" text-anchor="middle">🍽️</text></svg>');
+document.addEventListener("error", e => {
+  const el = e.target;
+  if (el && el.tagName === "IMG" && !el.dataset.fb) { el.dataset.fb = "1"; el.src = FALLBACK_IMG; }
+}, true);
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+async function api(payload) {
+  if (!API_URL || API_URL.includes("PASTE_YOUR")) return null;
+  try {
+    const tok = localStorage.getItem("pm_ctoken");
+    if (tok && !payload.token) payload.token = tok;
+    const res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
+    return await res.json();
+  } catch (e) { return null; }
+}
+function needLogin(res) { return res && res.code === "AUTH"; }
+
+function toggleLang() {
+  state.lang = state.lang === "en" ? "hi" : "en";
+  const el = document.getElementById("langToggle");
+  el.classList.toggle("hi", state.lang === "hi");
+  el.classList.toggle("en", state.lang === "en");
+  applyTranslations();
+  renderHome();
+  updateCartUI();
+  updateGeoBanner();
+}
+
+function applyTranslations() {
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (I18N[state.lang][k]) el.textContent = I18N[state.lang][k];
+  });
+  document.getElementById("searchInput").placeholder = state.lang === "hi"
+    ? "मखाना, पनीर, मिठाई या दुकान खोजें..."
+    : "Search makhana, paneer, sweets, shops...";
+}
+
+async function init() {
+  const savedPhone = localStorage.getItem("pm_phone") || "";
+  if (savedPhone) {
+    document.getElementById("custPhone").value = savedPhone;
+    document.getElementById("recoverPhone").value = savedPhone;
+  }
+  document.getElementById("custName").value = localStorage.getItem("pm_name") || "";
+  document.getElementById("custAddress").value = localStorage.getItem("pm_addr") || "";
+
+  updateGeoBanner();
+  renderHome();
+  updateCartUI();
+
+  const data = await api({ action: "bootstrapCustomer" });
+  if (data && data.ok) {
+    state.settings = data.settings;
+    CENTER_LAT = data.settings.centerLat;
+    CENTER_LNG = data.settings.centerLng;
+    RADIUS_KM = data.settings.radiusKm;
+    if (data.categories.length) state.categories = data.categories;
+    if (data.shops.length) state.shops = data.shops;
+    if (data.products.length) state.products = data.products;
+    state.promos = data.promos || [];
+    state.myOrders = data.myOrders || [];
+    if (!data.settings.codEnabled) document.getElementById("codBtn").classList.add("hidden");
+    if (data.settings.broadcastNotice) {
+      const nb = document.getElementById("noticeBar");
+      nb.textContent = "📢 " + data.settings.broadcastNotice;
+      nb.classList.remove("hidden");
+    }
+    if (state.myOrders.length && !document.getElementById("trackOrderIdInput").value) {
+      document.getElementById("trackOrderIdInput").value = state.myOrders[0].orderId;
+    }
+    updateGeoBanner();
+    renderHome();
+  }
+  detectGps(true);
+  retryPendingPayment();
+}
+
+function updateGeoBanner() {
+  state.distanceKm = Number(haversineKm(CENTER_LAT, CENTER_LNG, state.userLat, state.userLng).toFixed(2));
+  const banner = document.getElementById("geoBanner");
+  const txt = document.getElementById("geoText");
+  if (state.distanceKm > RADIUS_KM) {
+    banner.className = "geo-banner geo-block";
+    txt.textContent = t("geoOut").replace("{r}", RADIUS_KM);
+  } else {
+    banner.className = "geo-banner geo-ok";
+    txt.textContent = t("geoIn").replace("{d}", state.distanceKm);
+  }
+  const eta = Math.round(12 + state.distanceKm * 2);
+  document.getElementById("etaBadge").textContent = `⏱️ ${eta}-${eta+5} min`;
+  document.getElementById("headerLocText").textContent = `Singhiya (${state.distanceKm} km)`;
+}
+
+function detectGps(silent) {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    state.userLat = pos.coords.latitude;
+    state.userLng = pos.coords.longitude;
+    state.pinned = true;
+    updateGeoBanner();
+    if (pinMap && pinMarker) {
+      pinMarker.setLatLng([state.userLat, state.userLng]);
+      pinMap.setView([state.userLat, state.userLng], 14);
+    }
+  }, () => { if (!silent) alert("Please enable GPS or tap on the map."); });
+}
+
+function renderHome() {
+  const q = (document.getElementById("searchInput").value || "").toLowerCase();
+  const shopMap = {};
+  state.shops.forEach(s => shopMap[s.ShopId] = s);
+
+  document.getElementById("catStrip").innerHTML = state.categories.map(c => `
+    <div class="cat-ball-wrap ${state.selectedCat === c.CategoryId ? 'active' : ''}" onclick="selectCategory('${esc(c.CategoryId)}')">
+      <div class="cat-ball"><img src="${esc(c.ImageUrl)}" alt="${esc(c.NameEn)}" /></div>
+      <div class="cat-label">${esc(state.lang === 'hi' ? (c.NameHi || c.NameEn) : c.NameEn)}</div>
+    </div>
+  `).join("");
+  document.getElementById("clearCatBtn").textContent = state.selectedCat ? (state.lang === 'hi' ? 'सभी दिखाएं ✕' : 'Show All ✕') : '';
+
+  const prods = state.products.filter(p =>
+    (!state.selectedCat || p.CategoryId === state.selectedCat) &&
+    (!q || p.Name.toLowerCase().includes(q) || ((shopMap[p.ShopId] && shopMap[p.ShopId].Name) || "").toLowerCase().includes(q))
+  );
+  document.getElementById("trendingGrid").innerHTML = prods.map(p => productCardHtml(p, shopMap[p.ShopId])).join("") || `<p style="font-size:13px;color:var(--muted);">No items found.</p>`;
+
+  document.getElementById("shopMiniStrip").innerHTML = state.shops.map(s => `
+    <div class="shop-20mm-wrap" onclick="openShop('${esc(s.ShopId)}')">
+      <div class="shop-20mm"><img src="${esc(s.LogoImageUrl || s.BannerImageUrl)}" alt="${esc(s.Name)}" /></div>
+      <div class="shop-20mm-name">${esc(s.Name)}</div>
+    </div>
+  `).join("");
+
+  const filteredShops = state.shops.filter(s => !q || s.Name.toLowerCase().includes(q) || (s.BestSellerTitle||"").toLowerCase().includes(q));
+  document.getElementById("shopBanners").innerHTML = filteredShops.map(s => {
+    const wait = Math.round(Number(s.PrepMins || 12) + state.distanceKm * 2);
+    return `
+      <div class="zomato-card" onclick="openShop('${esc(s.ShopId)}')">
+        <div class="zomato-header">
+          <img src="${esc(s.BannerImageUrl)}" alt="${esc(s.Name)}" />
+          ${s.BestSellerTitle ? `<div class="zomato-badge">⭐ Bestseller: ${esc(s.BestSellerTitle)}</div>` : ''}
+          <div class="zomato-rating">★ ${esc(s.Rating || '4.8')}</div>
+        </div>
+        <div class="zomato-body">
+          <div>
+            <div class="zomato-name">${esc(s.Name)}</div>
+            <div class="zomato-tag">${esc(s.Tagline || '')}</div>
+          </div>
+          <div class="zomato-eta">⏱️ ${wait} mins</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function productCardHtml(p, shop) {
+  const inCart = state.cart.find(c => c.productId === p.ProductId);
+  return `
+    <div class="prod-card">
+      <div class="prod-img-box"><img src="${esc(p.ImageUrl)}" alt="${esc(p.Name)}" /></div>
+      <div class="prod-body">
+        <div class="prod-name">${esc(p.Name)}</div>
+        <div class="prod-shop">🏪 ${esc(shop ? shop.Name : 'Pranam Mithila')}</div>
+        <div class="prod-foot">
+          <div class="price-tag">₹${Number(p.SellingPrice)}</div>
+          ${inCart ? `
+            <div class="qty-ctrl">
+              <button onclick="changeQty('${esc(p.ProductId)}', -1)">−</button>
+              <span>${inCart.qty}</span>
+              <button onclick="changeQty('${esc(p.ProductId)}', 1)">+</button>
+            </div>
+          ` : `<button class="btn-add" onclick="addToCart('${esc(p.ProductId)}')">${t('add')}</button>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function selectCategory(id) {
+  state.selectedCat = state.selectedCat === id ? "" : id;
+  renderHome();
+}
+
+function openShop(shopId) {
+  state.activeShopId = shopId;
+  const s = state.shops.find(x => x.ShopId === shopId);
+  if (!s) return;
+  const prods = state.products.filter(p => p.ShopId === shopId);
+  document.getElementById("shopDetailHeader").innerHTML = `
+    <div class="zomato-card" style="cursor:default;">
+      <div class="zomato-header">
+        <img src="${esc(s.BannerImageUrl)}" />
+        <div class="zomato-badge">⭐ ${esc(s.BestSellerTitle || s.Name)}</div>
+        <div class="zomato-rating">★ ${esc(s.Rating || '4.8')}</div>
+      </div>
+      <div class="zomato-body">
+        <div><div class="zomato-name">${esc(s.Name)}</div><div class="zomato-tag">${esc(s.Tagline || '')}</div></div>
+        <div class="zomato-eta">⏱️ ${Math.round(Number(s.PrepMins||12)+state.distanceKm*2)} mins</div>
+      </div>
+    </div>
+  `;
+  document.getElementById("shopProductsGrid").innerHTML = prods.map(p => productCardHtml(p, s)).join("");
+  switchView("shop");
+}
+
+function addToCart(pid) {
+  const p = state.products.find(x => x.ProductId === pid);
+  if (!p) return;
+  const existing = state.cart.find(c => c.productId === pid);
+  if (existing) existing.qty++;
+  else state.cart.push({ productId: p.ProductId, shopId: p.ShopId, name: p.Name, sellingPrice: Number(p.SellingPrice), qty: 1 });
+  saveCart();
+}
+
+function changeQty(pid, delta) {
+  const idx = state.cart.findIndex(c => c.productId === pid);
+  if (idx === -1) return;
+  state.cart[idx].qty += delta;
+  if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+  saveCart();
+}
+
+function saveCart() {
+  localStorage.setItem("pm_cart", JSON.stringify(state.cart));
+  updateCartUI();
+  renderHome();
+  if (!document.getElementById("view-shop").classList.contains("hidden")) openShop(state.activeShopId);
+  if (!document.getElementById("cartModal").classList.contains("hidden")) renderCartModal();
+}
+
+function calcBill() {
+  const subtotal = state.cart.reduce((s, c) => s + c.sellingPrice * c.qty, 0);
+  const freeMin = Number(state.settings.freeDeliveryMin || 199);
+  const rateKm = Number(state.settings.deliveryRatePerKm || 10);
+  const deliveryFee = subtotal === 0 ? 0 : (subtotal >= freeMin ? 0 : Math.max(rateKm, Math.ceil(state.distanceKm) * rateKm));
+  const platformFee = subtotal === 0 ? 0 : Number(state.settings.platformFee || 2);
+  let discount = 0;
+  if (state.appliedPromo && subtotal >= Number(state.appliedPromo.MinCart || 0)) {
+    discount = state.appliedPromo.Type === "PERCENT"
+      ? Math.min(Number(state.appliedPromo.MaxDiscount || 999), Math.round(subtotal * Number(state.appliedPromo.Value) / 100))
+      : Number(state.appliedPromo.Value || 0);
+  }
+  return { subtotal, deliveryFee, platformFee, discount, grandTotal: Math.max(0, subtotal + deliveryFee + platformFee - discount) };
+}
+
+function updateCartUI() {
+  const count = state.cart.reduce((s, c) => s + c.qty, 0);
+  const bill = calcBill();
+  const bar = document.getElementById("cartBar");
+  bar.classList.toggle("hidden", count === 0);
+  document.getElementById("cartBarCount").textContent = `${count} ${state.lang === 'hi' ? 'आइटम' : 'items'}`;
+  document.getElementById("cartBarTotal").textContent = `₹${bill.grandTotal}`;
+}
+
+function openCartModal() {
+  renderCartModal();
+  document.getElementById("cartModal").classList.remove("hidden");
+}
+
+function renderCartModal() {
+  document.getElementById("cartItemsList").innerHTML = state.cart.map(c => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F3F4F6;">
+      <div>
+        <div style="font-size:13px;font-weight:700;">${esc(c.name)}</div>
+        <div style="font-size:12px;color:var(--muted);">₹${c.sellingPrice} × ${c.qty}</div>
+      </div>
+      <div class="qty-ctrl">
+        <button onclick="changeQty('${esc(c.productId)}', -1)">−</button>
+        <span>${c.qty}</span>
+        <button onclick="changeQty('${esc(c.productId)}', 1)">+</button>
+      </div>
+    </div>
+  `).join("");
+
+  const b = calcBill();
+  const freeMin = Number(state.settings.freeDeliveryMin || 199);
+  const rateKm = Number(state.settings.deliveryRatePerKm || 10);
+  document.getElementById("billSummary").innerHTML = `
+    <div class="bill-row"><span>Items Subtotal</span><span>₹${b.subtotal}</span></div>
+    <div class="bill-row"><span>Delivery Fee (${b.subtotal >= freeMin ? 'Free ₹' + freeMin + '+' : '₹' + rateKm + '/km'})</span><span>${b.deliveryFee === 0 ? t('freeDel') : '₹'+b.deliveryFee}</span></div>
+    <div class="bill-row"><span>Platform Fee</span><span>₹${b.platformFee}</span></div>
+    ${b.discount > 0 ? `<div class="bill-row" style="color:var(--teal);font-weight:700;"><span>Promo (${esc(state.appliedPromo.Code)})</span><span>−₹${b.discount}</span></div>` : ''}
+    <div class="bill-row bill-total"><span>Grand Total</span><span>₹${b.grandTotal}</span></div>
+  `;
+}
+
+function applyPromo() {
+  const code = document.getElementById("promoInput").value.trim().toUpperCase();
+  const match = state.promos.find(p => String(p.Code).toUpperCase() === code);
+  const msg = document.getElementById("promoMsg");
+  if (!match) { state.appliedPromo = null; msg.style.color = "#DC2626"; msg.textContent = "Invalid promo code."; renderCartModal(); return; }
+  const b = calcBill();
+  if (b.subtotal < Number(match.MinCart || 0)) {
+    msg.style.color = "#DC2626"; msg.textContent = `Add ₹${Number(match.MinCart) - b.subtotal} more to use ${code}.`; return;
+  }
+  state.appliedPromo = match;
+  msg.style.color = "var(--teal)"; msg.textContent = `✓ Promo ${code} applied!`;
+  renderCartModal();
+}
+
+function cartForServer() {
+  return state.cart.map(c => ({ productId: c.productId, qty: Number(c.qty) }));
+}
+
+async function checkout(method) {
+  if (state.busy) return;
+  if (!state.pinned) {
+    alert("Please pin your exact delivery location first (tap 'Use My Current GPS' or tap the map).");
+    closeModal("cartModal");
+    openPinModal();
+    return;
+  }
+  if (state.distanceKm > RADIUS_KM) return alert(t("geoOut").replace("{r}", RADIUS_KM));
+  const name = document.getElementById("custName").value.trim();
+  const phone = document.getElementById("custPhone").value.replace(/\D/g, "");
+  const addr = document.getElementById("custAddress").value.trim();
+  if (!name || phone.length !== 10 || !addr) {
+    return alert("Please enter your Name, a valid 10-digit Phone Number, and Complete Address.");
+  }
+  if (!state.cart.length) return alert("Your cart is empty.");
+  localStorage.setItem("pm_name", name);
+  localStorage.setItem("pm_phone", phone);
+  localStorage.setItem("pm_addr", addr);
+
+  const order = {
+    customerName: name, customerPhone: phone, customerAddress: addr,
+    customerLat: state.userLat, customerLng: state.userLng,
+    items: cartForServer(), promoCode: state.appliedPromo ? state.appliedPromo.Code : ""
+  };
+
+  state.busy = true;
+  try {
+    if (method === "ONLINE") {
+      const pay = await api(Object.assign({ action: "createPayment" }, order));
+      if (!pay) { alert("Couldn't reach the server. You have not been charged. Please check your connection and try again."); return; }
+      if (!pay.ok) { alert(pay.error || "Couldn't start the payment. You have not been charged."); return; }
+      await new Promise(resolve => {
+        const rzp = new Razorpay({
+          key: pay.keyId, amount: pay.amount, currency: "INR", order_id: pay.rzpOrderId,
+          name: "Pranam Mithila", description: "Singhiya Hyperlocal Order",
+          prefill: { name, contact: phone }, theme: { color: "#801830" },
+          modal: { ondismiss: resolve },
+          handler: async function (resp) {
+            const paid = Object.assign({ action: "placeOrder", paymentMethod: "ONLINE",
+              paymentId: resp.razorpay_payment_id, razorpayOrderId: resp.razorpay_order_id, razorpaySignature: resp.razorpay_signature }, order);
+            await submitOrder(paid);
+            resolve();
+          }
+        });
+        rzp.on("payment.failed", r => alert("Payment failed: " + ((r.error && r.error.description) || "please try again.") + "\nYou have not been charged."));
+        rzp.open();
+      });
+    } else {
+      await submitOrder(Object.assign({ action: "placeOrder", paymentMethod: "COD" }, order));
+    }
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function submitOrder(payload) {
+  const res = await api(Object.assign({}, payload));
+  const online = payload.paymentMethod === "ONLINE";
+  const support = (state.settings && state.settings.supportPhone) || "92880 84586";
+
+  if (!res) {
+    if (online) {
+      localStorage.setItem("pm_pending_pay", JSON.stringify(payload));
+      alert(`Your payment (ID ${payload.paymentId}) went through, but we couldn't confirm your order because of a connection problem.\n\nPlease do NOT pay again. Reopen this page when your internet is back and we'll confirm it automatically, or call ${support}.`);
+    } else {
+      alert("Couldn't reach the server, so your order was NOT placed. Please check your connection and try again.");
+    }
+    return false;
+  }
+  if (!res.ok) {
+    localStorage.removeItem("pm_pending_pay");
+    alert((res.error || "Your order could not be placed.") + (online ? `\n\nIf money was deducted, call ${support} with payment ID ${payload.paymentId}.` : ""));
+    return false;
+  }
+
+  localStorage.removeItem("pm_pending_pay");
+  if (res.customerToken) localStorage.setItem("pm_ctoken", res.customerToken);
+  state.cart = [];
+  state.appliedPromo = null;
+  saveCart();
+  closeModal("cartModal");
+  alert(`🎉 Order Placed! ID: ${res.orderId}\nDelivery OTP: ${res.deliveryOtp}`);
+  document.getElementById("trackOrderIdInput").value = res.orderId;
+  switchView("track");
+  startLiveTracking();
+  return true;
+}
+
+async function retryPendingPayment() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("pm_pending_pay") || "null"); } catch (e) {}
+  if (p && p.paymentId) await submitOrder(p);
+}
+
+function renderOrdersList(orders) {
+  const list = document.getElementById("ordersList");
+  if (!orders || !orders.length) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:13px;">No orders found on this device yet.</p>`;
+    return;
+  }
+  list.innerHTML = orders.map(o => `
+    <div style="background:#fff;padding:14px;border-radius:18px;border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:var(--maroon);">${esc(o.orderId)}</strong>
+        <span class="pill" style="background:var(--mint);color:var(--teal);padding:3px 10px;font-size:11px;font-weight:700;">${esc(o.status)}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:4px 0;">${(o.items || []).map(i => `${esc(i.name)} ×${i.qty}`).join(", ")}</div>
+      <div style="font-size:13px;font-weight:800;">Total: ₹${Number(o.grandTotal)} (${esc(o.paymentMethod)}) • OTP: <span style="color:var(--maroon);">${esc(o.deliveryOtp)}</span></div>
+      ${(o.complaints && o.complaints.length) ? `<div style="font-size:11px;color:#92400E;margin-top:4px;">Ticket: ${o.complaints.map(c => `${esc(c.ticketId)} (${esc(c.status)})`).join(", ")}</div>` : ''}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button class="pill" style="background:var(--blush);color:var(--maroon);padding:6px 14px;font-size:12px;" onclick="document.getElementById('trackOrderIdInput').value='${esc(o.orderId)}';switchView('track');startLiveTracking();">🛵 Live Track</button>
+        <button class="pill" style="background:#FEF3C7;color:#92400E;padding:6px 14px;font-size:12px;" onclick="openComplaintModal('${esc(o.orderId)}')">⚠️ Return / Complain</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function loadMyOrders() {
+  const list = document.getElementById("ordersList");
+  const recoverBox = document.getElementById("recoverBox");
+  if (!localStorage.getItem("pm_ctoken")) {
+    recoverBox.classList.remove("hidden");
+    list.innerHTML = `<p style="color:var(--muted);font-size:13px;">Place an order or use the recovery box above to link orders placed from another device.</p>`;
+    return;
+  }
+  recoverBox.classList.add("hidden");
+  const res = await api({ action: "getCustomerOrders" });
+  if (!res) { list.innerHTML = `<p style="color:#DC2626;font-size:13px;">Couldn't reach the server. Please try again.</p>`; return; }
+  if (needLogin(res)) { localStorage.removeItem("pm_ctoken"); return loadMyOrders(); }
+  state.myOrders = res.orders || [];
+  renderOrdersList(state.myOrders);
+}
+
+async function recoverMyOrders() {
+  const phone = document.getElementById("recoverPhone").value.replace(/\D/g, "");
+  const orderId = document.getElementById("recoverOrderId").value.trim().toUpperCase();
+  if (phone.length !== 10 || !orderId) return alert("Enter your 10-digit phone number and a valid Order ID.");
+  const res = await api({ action: "getCustomerOrders", phone, orderId });
+  if (!res) return alert("Couldn't reach the server. Please try again.");
+  if (!res.ok) return alert(res.error || "Could not match that phone number and Order ID.");
+  if (res.customerToken) localStorage.setItem("pm_ctoken", res.customerToken);
+  localStorage.setItem("pm_phone", phone);
+  document.getElementById("recoverBox").classList.add("hidden");
+  state.myOrders = res.orders || [];
+  renderOrdersList(state.myOrders);
+  alert("✅ Device linked! Your orders are now available.");
+}
+
+async function startLiveTracking() {
+  const oid = document.getElementById("trackOrderIdInput").value.trim();
+  if (!oid) return;
+  clearInterval(trackTimer);
+  await fetchTrack(oid);
+  trackTimer = setInterval(() => fetchTrack(oid), 12000);
+}
+
+async function fetchTrack(oid) {
+  const res = await api({ action: "trackOrder", orderId: oid });
+  if (!res || !res.ok) {
+    const why = !res ? "Couldn't reach the server. Retrying…"
+      : needLogin(res) ? "Orders can only be tracked from a linked device. Go to My Orders → Link with Order ID first."
+      : "Order not found.";
+    document.getElementById("trackDetails").innerHTML = `<p style="color:#DC2626;font-size:13px;">${why}</p>`;
+    return;
+  }
+  const o = res.order;
+  const steps = ["PLACED", "CONFIRMED", "RIDER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED"];
+  const curIdx = steps.indexOf(o.status);
+
+  document.getElementById("trackDetails").innerHTML = `
+    <div style="background:#fff;padding:14px;border-radius:18px;border:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:var(--maroon);font-size:16px;">${esc(o.orderId)}</strong>
+        <span class="pill" style="background:var(--blush);color:var(--maroon);padding:4px 12px;font-size:12px;font-weight:800;">⏱️ Wait: ${Number(o.waitTimeMins)} mins</span>
+      </div>
+      <div class="step-pills">
+        ${steps.map((s, i) => `<span class="step-pill ${i <= curIdx ? 'done' : ''}">${s.replace(/_/g,' ')}</span>`).join("")}
+      </div>
+      <div style="font-size:13px;margin:8px 0;">
+        🔑 Delivery OTP: <strong style="color:var(--maroon);font-size:15px;">${esc(o.deliveryOtp)}</strong>
+        ${o.riderName ? `<br>🛵 Rider: <strong>${esc(o.riderName)}</strong> • <a href="tel:${esc(o.riderPhone)}" style="color:var(--teal);font-weight:700;">📞 ${esc(o.riderPhone)}</a> ${o.phoneMasked ? '(Support Masked)' : ''}` : ''}
+      </div>
+      <button class="pill" style="background:#FEF3C7;color:#92400E;padding:6px 14px;font-size:12px;" onclick="openComplaintModal('${esc(o.orderId)}')">⚠️ Return / Complain (Available Anytime)</button>
+    </div>
+  `;
+
+  const mapEl = document.getElementById("trackMap");
+  mapEl.classList.remove("hidden");
+  if (!trackMap) {
+    trackMap = L.map("trackMap").setView([o.customerLat || CENTER_LAT, o.customerLng || CENTER_LNG], 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(trackMap);
+  }
+  if (custMarker) custMarker.setLatLng([o.customerLat, o.customerLng]);
+  else custMarker = L.marker([o.customerLat, o.customerLng]).addTo(trackMap).bindPopup("Your Location");
+
+  const rLat = o.riderLocation ? o.riderLocation.lat : CENTER_LAT;
+  const rLng = o.riderLocation ? o.riderLocation.lng : CENTER_LNG;
+  if (riderMarker) riderMarker.setLatLng([rLat, rLng]);
+  else riderMarker = L.circleMarker([rLat, rLng], { radius: 10, color: "#801830", fillColor: "#2DD4BF", fillOpacity: 1 }).addTo(trackMap).bindPopup("🛵 Rider Live");
+}
+
+function openComplaintModal(oid) {
+  document.getElementById("compOrderId").value = oid;
+  document.getElementById("complaintModal").classList.remove("hidden");
+}
+
+async function submitComplaint() {
+  const orderId = document.getElementById("compOrderId").value;
+  const type = document.getElementById("compType").value;
+  const reason = document.getElementById("compReason").value.trim();
+  if (!reason) return alert("Please describe your issue.");
+  const cr = await api({ action: "submitCustomerComplaint", orderId, type, reason });
+  if (!cr || !cr.ok) return alert((cr && cr.error) || "Couldn't send your request. Please try again.");
+  alert("✅ Your Return/Complaint request has been sent to the Manager.");
+  document.getElementById("compReason").value = "";
+  closeModal("complaintModal");
+}
+
+function openPinModal() {
+  document.getElementById("pinModal").classList.remove("hidden");
+  setTimeout(() => {
+    if (!pinMap) {
+      pinMap = L.map("pinMap").setView([state.userLat, state.userLng], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(pinMap);
+      L.circle([CENTER_LAT, CENTER_LNG], { radius: RADIUS_KM * 1000, color: "#0D9488", fillOpacity: 0.08 }).addTo(pinMap);
+      pinMarker = L.marker([state.userLat, state.userLng]).addTo(pinMap);
+      pinMap.on("click", e => {
+        state.userLat = e.latlng.lat; state.userLng = e.latlng.lng; state.pinned = true;
+        pinMarker.setLatLng(e.latlng);
+        updateGeoBanner();
+      });
+    } else pinMap.invalidateSize();
+  }, 200);
+}
+
+async function loadCustomerChats() {
+  const box = document.getElementById("custChatBox");
+  if (!localStorage.getItem("pm_ctoken")) {
+    box.innerHTML = `<div class="msg other">🙏 Chat opens automatically after you place an order (or link your device in My Orders). For urgent help, call <strong>92880 84586</strong>.</div>`;
+    return;
+  }
+  const res = await api({ action: "getChats" });
+  if (!res || !res.ok) return;
+  const list = res.chats || [];
+  box.innerHTML = list.length
+    ? list.map(m => `<div class="msg ${m.SenderRole === 'CUSTOMER' ? 'me' : 'other'}"><strong>${esc(m.SenderRole === 'CUSTOMER' ? 'You' : 'Manager')}:</strong> ${esc(m.Message)}</div>`).join("")
+    : `<div class="msg other">🙏 Namaste! Send a message below to chat directly with the Pranam Mithila Manager.</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendCustomerChat() {
+  const inp = document.getElementById("custChatInput");
+  const msg = inp.value.trim();
+  if (!msg) return;
+  if (!localStorage.getItem("pm_ctoken")) return alert("Chat opens after you place an order from this device (or link your device in My Orders). For anything urgent, call 92880 84586.");
+  inp.value = "";
+  const box = document.getElementById("custChatBox");
+  box.innerHTML += `<div class="msg me"><strong>You:</strong> ${esc(msg)}</div>`;
+  box.scrollTop = box.scrollHeight;
+  const cr = await api({ action: "sendChat", message: msg });
+  if (!cr || !cr.ok) box.innerHTML += `<div class="msg other">⚠️ Message not sent. ${esc((cr && cr.error) || "Check your connection.")}</div>`;
+  else loadCustomerChats();
+}
+
+function openAiModal() { document.getElementById("aiModal").classList.remove("hidden"); }
+async function askAi() {
+  const inp = document.getElementById("aiInput");
+  const prompt = inp.value.trim();
+  if (!prompt) return;
+  inp.value = "";
+  const box = document.getElementById("aiChatBox");
+  box.innerHTML += `<div class="msg me">${esc(prompt)}</div><div class="msg other" id="aiTyping">Thinking...</div>`;
+  box.scrollTop = box.scrollHeight;
+  const res = await api({ action: "askMithilaAi", role: "CUSTOMER", prompt });
+  const typ = document.getElementById("aiTyping");
+  if (typ) typ.remove();
+  box.innerHTML += `<div class="msg other">${esc((res && res.reply) ? res.reply : "Connect your Apps Script URL & free Gemini API key in Manager Settings to enable live AI replies.")}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function toggleDrawer(open) {
+  document.getElementById("drawer").classList.toggle("open", open);
+  document.getElementById("drawerBg").classList.toggle("hidden", !open);
+}
+function switchView(name) {
+  ["home", "shop", "orders", "track", "help"].forEach(v => document.getElementById("view-" + v).classList.add("hidden"));
+  document.getElementById("view-" + name).classList.remove("hidden");
+  toggleDrawer(false);
+  clearInterval(chatTimer);
+  if (name === "orders") loadMyOrders();
+  if (name === "help") {
+    loadCustomerChats();
+    chatTimer = setInterval(loadCustomerChats, 10000);
+  }
+}
+function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+init();
+</script>
+</body>
+</html>
