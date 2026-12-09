@@ -1098,391 +1098,209 @@ function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
 
 init();
 </script>
-</body>
-</html>
-
-<!-- ==================== MINIMUM CART RULES & CART DRAWER BANNER (ADD-ON v2) ==================== -->
+  <!-- ==================== LIVE FREE DELIVERY BAR + MINIMUM CART BANNER (ADD-ON) ==================== -->
 <script>
 (function () {
-  const origFetch = window.fetch.bind(window);
-  const RULES = { singleMin: 180, multiTotalMin: 299, multiPerShopMin: 110 };
-  const productMap = {};
-  const productByName = {};
-  const shopMap = {};
   const r2 = n => Math.round(Number(n) * 100) / 100;
-  const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
-  function ingestCatalog(data) {
-    if (!data || typeof data !== "object") return;
-    if (Array.isArray(data.products)) {
-      data.products.forEach(p => {
-        if (!p) return;
-        const id = String(p.ProductId || p.productId || "").trim();
-        if (id) productMap[id] = p;
-        const nm = String(p.Name || p.name || "").trim().toLowerCase();
-        if (nm) productByName[nm] = p;
-      });
-    }
-    if (Array.isArray(data.shops)) {
-      data.shops.forEach(s => {
-        if (!s) return;
-        const sid = String(s.ShopId || s.shopId || "").trim();
-        if (sid) shopMap[sid] = String(s.Name || s.name || sid);
-      });
-    }
-    if (data.settings) {
-      const st = data.settings;
-      if (st.minCartSingleStore !== undefined && st.minCartSingleStore !== "" && isFinite(Number(st.minCartSingleStore))) {
-        RULES.singleMin = Number(st.minCartSingleStore);
-      }
-      if (st.minCartMultiStore !== undefined && st.minCartMultiStore !== "" && isFinite(Number(st.minCartMultiStore))) {
-        RULES.multiTotalMin = Number(st.minCartMultiStore);
-      }
-      if (st.minPerStoreMulti !== undefined && st.minPerStoreMulti !== "" && isFinite(Number(st.minPerStoreMulti))) {
-        RULES.multiPerShopMin = Number(st.minPerStoreMulti);
-      }
-    }
+  function getRules() {
+    const s = (state && state.settings) || {};
+    return {
+      singleMin: s.minCartSingleStore !== undefined ? Number(s.minCartSingleStore) : 180,
+      multiTotalMin: s.minCartMultiStore !== undefined ? Number(s.minCartMultiStore) : 299,
+      multiPerShopMin: s.minPerStoreMulti !== undefined ? Number(s.minPerStoreMulti) : 110,
+      freeMin: s.freeDeliveryMin !== undefined ? Number(s.freeDeliveryMin) : 199
+    };
   }
 
-  function syncFromHostVars() {
-    try { if (typeof products !== "undefined" && Array.isArray(products)) ingestCatalog({ products }); } catch (_) {}
-    try { if (typeof shops !== "undefined" && Array.isArray(shops)) ingestCatalog({ shops }); } catch (_) {}
-    try { if (typeof settings !== "undefined" && settings) ingestCatalog({ settings }); } catch (_) {}
-    try { if (typeof storeData !== "undefined" && storeData) ingestCatalog(storeData); } catch (_) {}
-    try { if (typeof appData !== "undefined" && appData) ingestCatalog(appData); } catch (_) {}
-    try { if (typeof state !== "undefined" && state) ingestCatalog(state); } catch (_) {}
-  }
+  function evaluateMinRules() {
+    const rules = getRules();
+    const cart = (state && Array.isArray(state.cart)) ? state.cart : [];
 
-  // Directly fetch live Settings + Catalog so we never miss the initial page load
-  function fetchLiveConfig() {
-    let url = "";
-    try { if (typeof API_URL !== "undefined" && API_URL) url = API_URL; } catch (_) {}
-    if (!url && window.API_URL) url = window.API_URL;
-    if (!url || url.indexOf("http") !== 0) return;
-    origFetch(url)
-      .then(r => r.json())
-      .then(data => {
-        if (data && data.ok) {
-          ingestCatalog(data);
-          scheduleUpdate();
-        }
-      })
-      .catch(() => {});
-  }
-
-  /* ---------- Cart Validation Logic ---------- */
-  function evaluateCart(items) {
-    if (!Array.isArray(items) || !items.length || !Object.keys(productMap).length) {
-      const singleTxt = RULES.singleMin > 0 ? "₹" + RULES.singleMin + " for a single store." : "No minimum for a single store.";
-      const multiTxt = (RULES.multiTotalMin > 0 || RULES.multiPerShopMin > 0)
-        ? "<br>Ordering from <b>2+ stores</b>? Min <b>₹" + RULES.multiTotalMin + "</b> total" +
-          (RULES.multiPerShopMin > 0 ? " (at least <b>₹" + RULES.multiPerShopMin + "</b> from each store)" : "") + "."
+    if (!cart.length) {
+      const singleTxt = rules.singleMin > 0
+        ? "₹" + rules.singleMin + " for a single store."
+        : "No minimum for a single store.";
+      const multiTxt = (rules.multiTotalMin > 0 || rules.multiPerShopMin > 0)
+        ? "<br>Ordering from <b>2+ stores</b>? Min <b>₹" + rules.multiTotalMin + "</b> total" +
+          (rules.multiPerShopMin > 0 ? " (at least <b>₹" + rules.multiPerShopMin + "</b> from each store)" : "") + "."
         : "";
       return { status: "info", error: null, html: "<b>Order Minimums:</b> " + singleTxt + multiTxt };
     }
 
+    const shopNames = {};
+    (state.shops || []).forEach(s => { shopNames[String(s.ShopId)] = String(s.Name); });
+    const prodMap = {};
+    (state.products || []).forEach(p => { prodMap[String(p.ProductId)] = p; });
+
     const byShop = {};
     let subtotal = 0;
 
-    for (let i = 0; i < items.length; i++) {
-      const p = productMap[String(items[i].productId || "").trim()];
-      const qty = Number(items[i].qty || 0);
-      if (!p || qty <= 0) continue;
-      const sp = Number(p.SellingPrice != null ? p.SellingPrice : p.sellingPrice);
-      const sid = String(p.ShopId || p.shopId || "");
+    cart.forEach(c => {
+      const p = prodMap[String(c.productId)];
+      const sid = String((p && p.ShopId) || c.shopId || "");
+      const sp = Number((p && p.SellingPrice != null) ? p.SellingPrice : c.sellingPrice);
+      const qty = Number(c.qty || 0);
+      if (!sid || qty <= 0 || !isFinite(sp)) return;
       const line = r2(sp * qty);
       subtotal = r2(subtotal + line);
       byShop[sid] = r2((byShop[sid] || 0) + line);
-    }
+    });
 
     const shopIds = Object.keys(byShop);
-    if (!shopIds.length) return evaluateCart([]);
+    if (!shopIds.length) return { status: "info", error: null, html: "" };
 
-    // Single store
+    // 1. Single store
     if (shopIds.length === 1) {
-      if (RULES.singleMin > 0 && subtotal < RULES.singleMin) {
-        const need = r2(RULES.singleMin - subtotal);
+      if (rules.singleMin > 0 && subtotal < rules.singleMin) {
+        const need = r2(rules.singleMin - subtotal);
         return {
           status: "warn",
-          error: "Minimum order value is ₹" + RULES.singleMin + ". Please add ₹" + need + " more to place your order.",
+          error: "Minimum order value is ₹" + rules.singleMin + ". Please add ₹" + need + " more to place your order.",
           html:
-            "<b>Minimum order is ₹" + RULES.singleMin + "</b> — add <b>₹" + need + "</b> more to checkout." +
-            "<div style='margin-top:4px;opacity:.85;font-size:11.5px;'>Current cart: ₹" + subtotal + " / ₹" + RULES.singleMin +
-            " • Multi-store: ₹" + RULES.multiTotalMin + " total (₹" + RULES.multiPerShopMin + "/store)</div>"
+            "<b>Minimum order is ₹" + rules.singleMin + "</b> — add <b>₹" + need + "</b> more to checkout." +
+            "<div style='margin-top:4px;opacity:.85;font-size:11.5px;'>Current cart: ₹" + subtotal + " / ₹" + rules.singleMin +
+            " • Multi-store: ₹" + rules.multiTotalMin + " total (₹" + rules.multiPerShopMin + "/store)</div>"
         };
       }
       return {
         status: "ok",
         error: null,
         html:
-          "<b>Minimum order met!</b> Cart value: ₹" + subtotal + (RULES.singleMin > 0 ? " (min ₹" + RULES.singleMin + ")." : ".") +
-          "<div style='margin-top:3px;opacity:.85;font-size:11.5px;'>Tip: Ordering from 2+ stores requires ₹" + RULES.multiTotalMin + " total & ₹" + RULES.multiPerShopMin + " from each store.</div>"
+          "<b>Minimum order met!</b> Cart value: ₹" + subtotal + (rules.singleMin > 0 ? " (min ₹" + rules.singleMin + ")." : ".") +
+          "<div style='margin-top:3px;opacity:.85;font-size:11.5px;'>Tip: Ordering from 2+ stores requires ₹" + rules.multiTotalMin + " total & ₹" + rules.multiPerShopMin + " from each store.</div>"
       };
     }
 
-    // Multi-store (2+ stores)
+    // 2. Multi-store (2+ stores)
     const shortShops = [];
     const lines = [];
     shopIds.forEach(sid => {
-      const name = shopMap[sid] || sid;
+      const name = shopNames[sid] || sid;
       const amt = byShop[sid];
-      if (RULES.multiPerShopMin > 0 && amt < RULES.multiPerShopMin) {
-        const diff = r2(RULES.multiPerShopMin - amt);
+      if (rules.multiPerShopMin > 0 && amt < rules.multiPerShopMin) {
+        const diff = r2(rules.multiPerShopMin - amt);
         shortShops.push(name + " (add ₹" + diff + " more)");
-        lines.push("• " + esc(name) + ": <b>₹" + amt + " / ₹" + RULES.multiPerShopMin + "</b> (add ₹" + diff + ")");
+        lines.push("• " + esc(name) + ": <b>₹" + amt + " / ₹" + rules.multiPerShopMin + "</b> (add ₹" + diff + ")");
       } else {
         lines.push("• " + esc(name) + ": ₹" + amt + " ✓");
       }
     });
 
     if (shortShops.length > 0) {
-      const totalLine = (RULES.multiTotalMin > 0 && subtotal < RULES.multiTotalMin)
-        ? "<div style='margin-top:4px;'>• Combined total: <b>₹" + subtotal + " / ₹" + RULES.multiTotalMin + "</b> (add ₹" + r2(RULES.multiTotalMin - subtotal) + ")</div>"
+      const totalLine = (rules.multiTotalMin > 0 && subtotal < rules.multiTotalMin)
+        ? "<div style='margin-top:4px;'>• Combined total: <b>₹" + subtotal + " / ₹" + rules.multiTotalMin + "</b> (add ₹" + r2(rules.multiTotalMin - subtotal) + ")</div>"
         : "";
-      const extra = (RULES.multiTotalMin > 0 && subtotal < RULES.multiTotalMin)
-        ? " Total multi-store cart must also be at least ₹" + RULES.multiTotalMin + "."
+      const extra = (rules.multiTotalMin > 0 && subtotal < rules.multiTotalMin)
+        ? " Total multi-store cart must also be at least ₹" + rules.multiTotalMin + "."
         : "";
       return {
         status: "warn",
-        error: "Multi-store orders require at least ₹" + RULES.multiPerShopMin + " from each store: " + shortShops.join(", ") + "." + extra,
+        error: "Multi-store orders require at least ₹" + rules.multiPerShopMin + " from each store: " + shortShops.join(", ") + "." + extra,
         html:
-          "<b>Multi-store minimum: ₹" + RULES.multiTotalMin + " total & ₹" + RULES.multiPerShopMin + "/store</b>" +
+          "<b>Multi-store minimum: ₹" + rules.multiTotalMin + " total & ₹" + rules.multiPerShopMin + "/store</b>" +
           "<div style='margin-top:4px;line-height:1.45;'>" + lines.join("<br>") + "</div>" + totalLine
       };
     }
 
-    if (RULES.multiTotalMin > 0 && subtotal < RULES.multiTotalMin) {
-      const need = r2(RULES.multiTotalMin - subtotal);
+    if (rules.multiTotalMin > 0 && subtotal < rules.multiTotalMin) {
+      const need = r2(rules.multiTotalMin - subtotal);
       return {
         status: "warn",
-        error: "Multi-store orders require a minimum cart total of ₹" + RULES.multiTotalMin +
-          (RULES.multiPerShopMin > 0 ? " (at least ₹" + RULES.multiPerShopMin + " from each store)" : "") +
+        error: "Multi-store orders require a minimum cart total of ₹" + rules.multiTotalMin +
+          (rules.multiPerShopMin > 0 ? " (at least ₹" + rules.multiPerShopMin + " from each store)" : "") +
           ". Please add ₹" + need + " more.",
         html:
-          "<b>Multi-store total must be ₹" + RULES.multiTotalMin + "+</b> — add <b>₹" + need + "</b> more from any store." +
-          "<div style='margin-top:4px;opacity:.9;font-size:11.5px;'>Current total: ₹" + subtotal + " / ₹" + RULES.multiTotalMin + " (₹" + RULES.multiPerShopMin + "/store met ✓)</div>"
+          "<b>Multi-store total must be ₹" + rules.multiTotalMin + "+</b> — add <b>₹" + need + "</b> more from any store." +
+          "<div style='margin-top:4px;opacity:.9;font-size:11.5px;'>Current total: ₹" + subtotal + " / ₹" + rules.multiTotalMin + " (₹" + rules.multiPerShopMin + "/store met ✓)</div>"
       };
     }
 
     return {
       status: "ok",
       error: null,
-      html: "<b>Multi-store minimum met!</b> ₹" + subtotal + " total across " + shopIds.length + " stores (₹" + RULES.multiPerShopMin + "+ each)."
+      html: "<b>Multi-store minimum met!</b> ₹" + subtotal + " total across " + shopIds.length + " stores (₹" + rules.multiPerShopMin + "+ each)."
     };
   }
 
-  /* ---------- Read Live Cart (Script Variables + Storage + Drawer DOM Fallback) ---------- */
-  function extractItems(val, depth) {
-    if (!val || typeof val !== "object" || (depth || 0) > 3) return null;
-    const hasCatalog = Object.keys(productMap).length > 0;
-
-    if (Array.isArray(val)) {
-      const out = [];
-      for (let i = 0; i < val.length; i++) {
-        const it = val[i];
-        if (!it || typeof it !== "object") continue;
-        const id = String(it.productId || it.ProductId || it.id || "").trim();
-        const qty = Number(it.qty != null ? it.qty : (it.quantity != null ? it.quantity : it.count));
-        if (id && qty > 0 && (!hasCatalog || productMap[id])) out.push({ productId: id, qty });
-      }
-      return out.length ? out : null;
-    }
-
-    const keys = Object.keys(val);
-    const mapOut = [];
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (hasCatalog ? !productMap[k] : !/^PRD/i.test(k)) continue;
-      const v = val[k];
-      const qty = typeof v === "number" ? v : (v && typeof v === "object" ? Number(v.qty != null ? v.qty : (v.quantity != null ? v.quantity : v.count)) : 0);
-      if (qty > 0) mapOut.push({ productId: k, qty });
-    }
-    if (mapOut.length) return mapOut;
-
-    const nested = ["cart", "items", "cartItems"];
-    for (let i = 0; i < nested.length; i++) {
-      if (val[nested[i]]) {
-        const found = extractItems(val[nested[i]], (depth || 0) + 1);
-        if (found) return found;
-      }
-    }
-    return null;
-  }
-
-  function readCartFromDrawerDom(drawer) {
-    if (!drawer || !Object.keys(productByName).length) return [];
-    const text = drawer.innerText || "";
-    const out = [];
-    Object.keys(productByName).forEach(nm => {
-      const p = productByName[nm];
-      const idx = text.toLowerCase().indexOf(nm);
-      if (idx === -1) return;
-      const snippet = text.slice(idx, idx + nm.length + 60);
-      const m = snippet.match(/[×x*]\s*(\d+)/i);
-      if (m && Number(m[1]) > 0) {
-        out.push({ productId: String(p.ProductId || p.productId), qty: Number(m[1]) });
-      }
-    });
-    return out;
-  }
-
-  function readLiveCart(drawer) {
-    syncFromHostVars();
-    const sources = [];
-    try { if (typeof cart !== "undefined") sources.push(cart); } catch (_) {}
-    try { if (typeof CART !== "undefined") sources.push(CART); } catch (_) {}
-    try { if (typeof cartItems !== "undefined") sources.push(cartItems); } catch (_) {}
-    try { if (typeof state !== "undefined") sources.push(state); } catch (_) {}
-    try { if (typeof S !== "undefined") sources.push(S); } catch (_) {}
-    sources.push(window.cart, window.CART, window.appCart, window.pmCart, window.state, window.S);
-
-    for (let i = 0; i < sources.length; i++) {
-      const items = extractItems(sources[i], 0);
-      if (items) return items;
-    }
-
-    const stores = [window.localStorage, window.sessionStorage];
-    for (let s = 0; s < stores.length; s++) {
-      const st = stores[s];
-      if (!st) continue;
-      const keys = [];
-      for (let i = 0; i < st.length; i++) keys.push(st.key(i));
-      keys.sort((a, b) => (/cart/i.test(b) ? 1 : 0) - (/cart/i.test(a) ? 1 : 0));
-      for (let i = 0; i < keys.length; i++) {
-        try {
-          const parsed = JSON.parse(st.getItem(keys[i]));
-          const items = extractItems(parsed, 0);
-          if (items) return items;
-        } catch (_) {}
-      }
-    }
-    return readCartFromDrawerDom(drawer);
-  }
-
-  function findCartDrawer() {
-    const direct = [
-      "#cartDrawer", "#cart-drawer", "#cartModal", "#cart-modal",
-      "#cartSheet", "#cart-sheet", "#cartSidebar", "#cart-sidebar",
-      "#cartPanel", "#cart-panel", ".cart-drawer", ".cartDrawer", ".cart-modal", ".cart-sheet"
-    ];
-    for (let i = 0; i < direct.length; i++) {
-      const el = document.querySelector(direct[i]);
-      if (el) return el;
-    }
-    const candidates = document.querySelectorAll('[id*="cart" i], [class*="cart" i]');
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (/^(BUTTON|A|SPAN|SVG|PATH|IMG|I)$/i.test(el.tagName)) continue;
-      if (el.querySelector('[id*="item" i], [class*="item" i], button, form, input')) return el;
-    }
-    return null;
-  }
-
-  const BANNER_ID = "pm-min-cart-banner";
-  let lastHtml = "";
-  let lastStatus = "";
-
-  function updateBanner() {
-    const drawer = findCartDrawer();
-    if (!drawer) return;
-
-    let banner = document.getElementById(BANNER_ID);
+  function renderMinBanner() {
+    const list = document.getElementById("cartItemsList");
+    if (!list || !list.parentNode) return;
+    let banner = document.getElementById("pm-min-cart-banner");
     if (!banner) {
       banner = document.createElement("div");
-      banner.id = BANNER_ID;
+      banner.id = "pm-min-cart-banner";
       banner.style.cssText =
-        "margin:10px 12px;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.4;" +
-        "border:1px solid transparent;box-sizing:border-box;font-family:inherit;";
+        "margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.4;border:1px solid transparent;";
+      list.parentNode.insertBefore(banner, list);
     }
-
-    if (!drawer.contains(banner)) {
-      const itemsBox = drawer.querySelector('#cartItems, #cart-items, .cart-items, #cartBody, .cart-body, [id*="cartItem" i]');
-      const header = drawer.querySelector(':scope > header, :scope > .drawer-header, :scope > .modal-header, :scope > [class*="header" i]');
-      if (itemsBox && itemsBox.parentNode) {
-        itemsBox.parentNode.insertBefore(banner, itemsBox);
-      } else if (header && header.parentNode === drawer) {
-        header.insertAdjacentElement("afterend", banner);
-      } else {
-        drawer.insertBefore(banner, drawer.firstChild);
-      }
+    const res = evaluateMinRules();
+    if (res.status === "warn") {
+      banner.style.background = "#FFF5F5";
+      banner.style.borderColor = "#F5C2C7";
+      banner.style.color = "#842029";
+    } else if (res.status === "ok") {
+      banner.style.background = "#EDF7ED";
+      banner.style.borderColor = "#BADBCC";
+      banner.style.color = "#0F5132";
+    } else {
+      banner.style.background = "#FFF8E6";
+      banner.style.borderColor = "#F3D38C";
+      banner.style.color = "#664D03";
     }
-
-    const res = evaluateCart(readLiveCart(drawer));
-    if (res.html !== lastHtml || res.status !== lastStatus) {
-      lastHtml = res.html;
-      lastStatus = res.status;
-      if (res.status === "warn") {
-        banner.style.background = "#FFF5F5";
-        banner.style.borderColor = "#F5C2C7";
-        banner.style.color = "#842029";
-      } else if (res.status === "ok") {
-        banner.style.background = "#EDF7ED";
-        banner.style.borderColor = "#BADBCC";
-        banner.style.color = "#0F5132";
-      } else {
-        banner.style.background = "#FFF8E6";
-        banner.style.borderColor = "#F3D38C";
-        banner.style.color = "#664D03";
-      }
-      banner.innerHTML = res.html;
-    }
+    banner.innerHTML = res.html;
   }
 
-  let timer = null;
-  function scheduleUpdate() {
-    clearTimeout(timer);
-    timer = setTimeout(updateBanner, 80);
-  }
-
-  const origSetItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function () { const out = origSetItem.apply(this, arguments); scheduleUpdate(); return out; };
-  const origRemoveItem = Storage.prototype.removeItem;
-  Storage.prototype.removeItem = function () { const out = origRemoveItem.apply(this, arguments); scheduleUpdate(); return out; };
-
-  document.addEventListener("click", scheduleUpdate, true);
-  window.addEventListener("DOMContentLoaded", () => { syncFromHostVars(); fetchLiveConfig(); scheduleUpdate(); });
-
-  const observer = new MutationObserver(muts => {
-    for (let i = 0; i < muts.length; i++) {
-      if (muts[i].target && muts[i].target.id === BANNER_ID) return;
-    }
-    scheduleUpdate();
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-
-  /* ---------- Checkout Blocker & Catalog Sync ---------- */
-  window.fetch = async function (input, init) {
-    try {
-      if (init && typeof init.body === "string") {
-        const payload = JSON.parse(init.body);
-        if (payload && (payload.action === "placeOrder" || payload.action === "createPayment")) {
-          syncFromHostVars();
-          const check = evaluateCart(payload.items);
-          if (check.error) {
-            return new Response(JSON.stringify({ ok: false, error: check.error }), {
-              status: 200,
-              headers: { "Content-Type": "application/json" }
-            });
-          }
+  // 1. Update the top blue/teal bar ("Free delivery on ₹199+") in English & Hindi
+  let lastFreeMin = null;
+  const _origUpdateGeoBanner = updateGeoBanner;
+  updateGeoBanner = function () {
+    _origUpdateGeoBanner();
+    const freeMin = getRules().freeMin;
+    if (state.distanceKm <= RADIUS_KM) {
+      const txt = document.getElementById("geoText");
+      if (txt) {
+        if (state.lang === "hi") {
+          txt.textContent = freeMin > 0
+            ? `सिंघिया डिलीवरी (${state.distanceKm} किमी) • ₹${freeMin}+ पर मुफ़्त डिलीवरी`
+            : `सिंघिया डिलीवरी (${state.distanceKm} किमी) • सभी ऑर्डर पर मुफ़्त डिलीवरी`;
+        } else {
+          txt.textContent = freeMin > 0
+            ? `Delivering to Singhiya (${state.distanceKm} km) • Free delivery on ₹${freeMin}+`
+            : `Delivering to Singhiya (${state.distanceKm} km) • Free delivery on all orders`;
         }
       }
-    } catch (_) {}
-
-    const res = await origFetch(input, init);
-    try {
-      res.clone().json().then(data => {
-        if (data && data.ok && (data.products || data.settings)) {
-          ingestCatalog(data);
-          scheduleUpdate();
-        }
-      }).catch(() => {});
-    } catch (_) {}
-    return res;
+    }
+    if (lastFreeMin !== freeMin) {
+      lastFreeMin = freeMin;
+      updateCartUI();
+    }
+    if (!document.getElementById("cartModal").classList.contains("hidden")) {
+      renderCartModal();
+    }
   };
 
-  syncFromHostVars();
-  fetchLiveConfig();
-  scheduleUpdate();
+  // 2. Render live red/green banner inside Cart & Checkout modal
+  const _origRenderCartModal = renderCartModal;
+  renderCartModal = function () {
+    _origRenderCartModal();
+    renderMinBanner();
+  };
+
+  // 3. Block COD & Online checkout if minimums aren't met
+  const _origCheckout = checkout;
+  checkout = async function (method) {
+    const check = evaluateMinRules();
+    if (check.error) {
+      renderMinBanner();
+      alert(check.error);
+      return;
+    }
+    return _origCheckout(method);
+  };
+
+  updateGeoBanner();
 })();
 </script>
-</script>
+</body>
+</html>
