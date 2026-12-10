@@ -1304,3 +1304,387 @@ init();
 </script>
 </body>
 </html>
+<!-- ==================== STORE ON/OFF + NEAREST STORE SECTION + INSTAGRAM PILL + LIVE SEO (ADD-ON) ==================== -->
+<script>
+(function () {
+  const SITE_URL = "https://www.pranammithila.store/";
+  const IG_URL = "https://www.instagram.com/pranam.mithila/";
+  const IG_HANDLE = "@pranam.mithila";
+  let closedModalDismissed = false;
+  let isRenderingHome = false;
+
+  /* ---------- 1. Website ON/OFF State & Custom Closed Box ---------- */
+  function isSiteClosed() {
+    return !!(state && state.settings && (state.settings.siteOpen === false || String(state.settings.siteOpen).toLowerCase() === "false"));
+  }
+
+  function getClosedMsg() {
+    return (state && state.settings && state.settings.siteClosedMessage) ||
+      "Pranam Mithila is currently closed and not accepting orders right now. Please check back soon!";
+  }
+
+  function showClosedPopup() {
+    closedModalDismissed = false;
+    syncClosedUI();
+  }
+
+  function syncClosedUI() {
+    const closed = isSiteClosed();
+    const msg = getClosedMsg();
+    const main = document.querySelector("main.container");
+
+    let topBar = document.getElementById("pm-site-closed-bar");
+    if (closed) {
+      if (!topBar && main) {
+        topBar = document.createElement("div");
+        topBar.id = "pm-site-closed-bar";
+        topBar.style.cssText =
+          "background:#FEF2F2;border:1.5px solid #DC2626;color:#991B1B;border-radius:16px;" +
+          "padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.45;font-weight:700;";
+        main.insertBefore(topBar, main.firstChild);
+      }
+      if (topBar) {
+        topBar.classList.remove("hidden");
+        topBar.innerHTML = `<div style="font-size:14px;font-weight:800;margin-bottom:3px;">🔴 Store Currently Closed — Ordering Paused</div><div>${esc(msg)}</div>`;
+      }
+
+      const cartBar = document.getElementById("cartBar");
+      if (cartBar) cartBar.classList.add("hidden");
+      const cartModal = document.getElementById("cartModal");
+      if (cartModal) cartModal.classList.add("hidden");
+
+      let modal = document.getElementById("pm-site-closed-modal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "pm-site-closed-modal";
+        modal.className = "modal-bg";
+        modal.style.zIndex = "150";
+        document.body.appendChild(modal);
+      }
+      modal.innerHTML = `
+        <div class="modal-card" style="text-align:center;border:2.5px solid #DC2626;max-width:440px;">
+          <div style="font-size:44px;margin-bottom:8px;">🛑</div>
+          <h3 style="color:#991B1B;font-size:19px;margin-bottom:8px;">Pranam Mithila is Currently Closed</h3>
+          <div style="background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D;padding:12px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;font-weight:600;margin-bottom:14px;">
+            ${esc(msg)}
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">
+            No new orders can be placed while the store is off.<br>
+            Need help? Call <a href="tel:9288084586" style="color:var(--teal);font-weight:800;">92880 84586</a>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="pill" style="background:var(--blush);color:var(--maroon);padding:10px 16px;font-size:12.5px;" onclick="document.getElementById('pm-site-closed-modal').classList.add('hidden');window._pmDismissClosed();switchView('orders');">📦 My Orders</button>
+            <button type="button" class="pill" style="background:var(--mint);color:var(--teal);padding:10px 16px;font-size:12.5px;" onclick="document.getElementById('pm-site-closed-modal').classList.add('hidden');window._pmDismissClosed();switchView('track');">🛵 Track Order</button>
+            <button type="button" class="pill" style="background:#F3F4F6;color:var(--ink);padding:10px 16px;font-size:12.5px;" onclick="document.getElementById('pm-site-closed-modal').classList.add('hidden');window._pmDismissClosed();">View Menu Only</button>
+          </div>
+        </div>
+      `;
+      modal.classList.toggle("hidden", closedModalDismissed);
+    } else {
+      if (topBar) topBar.classList.add("hidden");
+      const modal = document.getElementById("pm-site-closed-modal");
+      if (modal) modal.classList.add("hidden");
+    }
+  }
+  window._pmDismissClosed = function () { closedModalDismissed = true; };
+
+  // Block all ordering actions & hide cart bar when Website is OFF
+  const _origAddToCartPow = addToCart;
+  addToCart = function (pid) {
+    if (isSiteClosed()) { showClosedPopup(); return; }
+    return _origAddToCartPow(pid);
+  };
+
+  const _origChangeQtyPow = changeQty;
+  changeQty = function (pid, delta) {
+    if (isSiteClosed()) { showClosedPopup(); return; }
+    return _origChangeQtyPow(pid, delta);
+  };
+
+  const _origOpenCartPow = openCartModal;
+  openCartModal = function () {
+    if (isSiteClosed()) { showClosedPopup(); return; }
+    return _origOpenCartPow();
+  };
+
+  const _origCheckoutPow = checkout;
+  checkout = async function (method) {
+    if (isSiteClosed()) { showClosedPopup(); return; }
+    return _origCheckoutPow(method);
+  };
+
+  const _origUpdateCartUiPow = updateCartUI;
+  updateCartUI = function () {
+    _origUpdateCartUiPow();
+    if (isSiteClosed()) {
+      const bar = document.getElementById("cartBar");
+      if (bar) bar.classList.add("hidden");
+    }
+  };
+
+  /* ---------- 2. Nearest Store Section (Between Quick Shops & Featured Shops) ---------- */
+  function getShopDistance(shop) {
+    if (!shop) return 999;
+    const hasLat = shop.Lat !== null && shop.Lat !== undefined && shop.Lat !== "" && isFinite(Number(shop.Lat));
+    const hasLng = shop.Lng !== null && shop.Lng !== undefined && shop.Lng !== "" && isFinite(Number(shop.Lng));
+    const lat = hasLat ? Number(shop.Lat) : CENTER_LAT;
+    const lng = hasLng ? Number(shop.Lng) : CENTER_LNG;
+    return Number(haversineKm(state.userLat, state.userLng, lat, lng).toFixed(2));
+  }
+
+  function isShopOpen(shop) {
+    return String(shop && shop.IsOpen).toLowerCase() !== "false";
+  }
+
+  function sortCatalogByNearest() {
+    if (!Array.isArray(state.shops) || !state.shops.length) return;
+    state.shops.sort(function (a, b) {
+      const openDiff = (isShopOpen(b) ? 1 : 0) - (isShopOpen(a) ? 1 : 0);
+      if (openDiff !== 0) return openDiff;
+      return getShopDistance(a) - getShopDistance(b);
+    });
+
+    const distByShop = {};
+    state.shops.forEach(function (s) { distByShop[String(s.ShopId)] = getShopDistance(s); });
+    if (Array.isArray(state.products)) {
+      state.products.sort(function (a, b) {
+        const da = distByShop[String(a.ShopId)] != null ? distByShop[String(a.ShopId)] : 999;
+        const db = distByShop[String(b.ShopId)] != null ? distByShop[String(b.ShopId)] : 999;
+        return da - db;
+      });
+    }
+  }
+
+  function renderNearestStoreSection() {
+    const oldTopCard = document.getElementById("pm-nearest-store-card");
+    if (oldTopCard) oldTopCard.remove();
+
+    const quickStrip = document.getElementById("shopMiniStrip");
+    if (!quickStrip || !Array.isArray(state.shops) || !state.shops.length) return;
+
+    const nearest = state.shops.find(isShopOpen) || state.shops[0];
+    if (!nearest) return;
+
+    let section = document.getElementById("pm-nearest-store-section");
+    if (!section) {
+      section = document.createElement("div");
+      section.id = "pm-nearest-store-section";
+      // Insert strictly AFTER Quick Shops (#shopMiniStrip) and BEFORE Featured Shops
+      quickStrip.insertAdjacentElement("afterend", section);
+    }
+
+    const dist = getShopDistance(nearest);
+    const eta = Math.round(Number(nearest.PrepMins || 12) + dist * 2);
+    const heading = state.lang === "hi" ? "आपके सबसे नज़दीकी दुकान" : "Shop Nearest to You";
+    const subBadge = state.lang === "hi" ? `📍 ${dist} किमी दूर` : `📍 Closest • ${dist} km away`;
+    const btnTxt = state.lang === "hi" ? "अभी ऑर्डर करें →" : "Shop Now →";
+
+    section.innerHTML = `
+      <div class="sec-head">
+        <div class="sec-title">${heading}</div>
+        <div class="sec-sub">${subBadge}</div>
+      </div>
+      <div class="zomato-card" onclick="openShop('${esc(nearest.ShopId)}')" style="border:2px solid var(--teal);box-shadow:0 8px 24px rgba(13,148,136,0.16);margin-bottom:6px;">
+        <div class="zomato-header">
+          <img src="${esc(nearest.BannerImageUrl || nearest.LogoImageUrl)}" alt="${esc(nearest.Name)}" />
+          <div class="zomato-badge" style="background:linear-gradient(135deg,var(--teal),var(--maroon));">📍 Nearest Store • ${dist} km</div>
+          <div class="zomato-rating">★ ${esc(nearest.Rating || "4.8")}</div>
+        </div>
+        <div class="zomato-body">
+          <div style="min-width:0;padding-right:8px;">
+            <div class="zomato-name">${esc(nearest.Name)}</div>
+            <div class="zomato-tag">${esc(nearest.Tagline || nearest.BestSellerTitle || "")}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;">
+            <div class="zomato-eta">⏱️ ${eta} mins</div>
+            <span class="pill" style="background:linear-gradient(135deg,var(--maroon),var(--maroon-light));color:#fff;padding:4px 10px;font-size:11px;font-weight:700;">${btnTxt}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function stampShopBannerDistances() {
+    const q = (document.getElementById("searchInput") && document.getElementById("searchInput").value || "").toLowerCase();
+    const filtered = (state.shops || []).filter(s => !q || s.Name.toLowerCase().includes(q) || (s.BestSellerTitle || "").toLowerCase().includes(q));
+    const cards = document.querySelectorAll("#shopBanners .zomato-card");
+    cards.forEach(function (card, idx) {
+      const s = filtered[idx];
+      if (!s) return;
+      const dist = getShopDistance(s);
+      const eta = Math.round(Number(s.PrepMins || 12) + dist * 2);
+      const etaEl = card.querySelector(".zomato-eta");
+      if (etaEl) etaEl.textContent = `📍 ${dist} km • ⏱️ ${eta}m`;
+    });
+  }
+
+  /* ---------- 3. Bottom Instagram Pill (@pranam.mithila) ---------- */
+  function injectInstagramPill() {
+    const main = document.querySelector("main.container");
+    if (main && !document.getElementById("pm-instagram-pill-wrap")) {
+      const wrap = document.createElement("div");
+      wrap.id = "pm-instagram-pill-wrap";
+      wrap.style.cssText = "display:flex;justify-content:center;align-items:center;margin:26px 0 12px;";
+      wrap.innerHTML = `
+        <a href="${IG_URL}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;
+                  background:linear-gradient(135deg,#833AB4 0%,#E1306C 55%,#F77737 100%);
+                  color:#fff;padding:11px 22px;border-radius:9999px;font-size:13.5px;font-weight:800;
+                  box-shadow:0 8px 22px rgba(225,48,108,0.28);letter-spacing:0.2px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          <span>Follow ${IG_HANDLE}</span>
+        </a>
+      `;
+      main.appendChild(wrap);
+    }
+
+    const drawer = document.getElementById("drawer");
+    if (drawer && !document.getElementById("pm-drawer-ig")) {
+      const lastBox = drawer.lastElementChild;
+      if (lastBox) {
+        lastBox.insertAdjacentHTML("beforeend",
+          `<div id="pm-drawer-ig" style="margin-top:4px;">📸 <a href="${IG_URL}" target="_blank" rel="noopener noreferrer" style="color:var(--maroon);font-weight:800;text-decoration:none;">${IG_HANDLE}</a></div>`
+        );
+      }
+    }
+  }
+
+  /* ---------- 4. Live Google & Meta SEO Tags + JSON-LD Product Schema ---------- */
+  function setMeta(attr, key, content) {
+    if (!content) return;
+    let el = document.querySelector(`meta[${attr}="${key}"]`);
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute("content", content);
+  }
+
+  function syncSeoTags(activeShop) {
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.appendChild(canonical);
+    }
+    canonical.href = SITE_URL;
+
+    const allKeywords = [];
+    (state.products || []).forEach(p => { if (p.SeoKeywords) allKeywords.push(p.SeoKeywords); });
+    const defaultDesc = "Order fresh vegetarian Mithila snacks, roasted makhana, paneer, milk, sweets & daily essentials online from your nearest store in Singhiya, Samastipur, Bihar.";
+
+    if (activeShop) {
+      const title = `${activeShop.Name} — Order Online on Pranam Mithila Singhiya`;
+      const desc = activeShop.Tagline ? `${activeShop.Name}: ${activeShop.Tagline}. Fast delivery in Singhiya, Bihar.` : defaultDesc;
+      document.title = title;
+      setMeta("name", "description", desc);
+      setMeta("property", "og:title", title);
+      setMeta("property", "og:description", desc);
+    } else {
+      document.title = "Pranam Mithila — Fast Hyperlocal Delivery in Singhiya";
+      setMeta("name", "description", defaultDesc);
+      setMeta("property", "og:title", "Pranam Mithila — Fast Delivery in Singhiya, Bihar");
+      setMeta("property", "og:description", defaultDesc);
+    }
+
+    setMeta("name", "keywords", ["Pranam Mithila, Singhiya delivery, Samastipur grocery, makhana, fresh paneer, Mithila sweets"].concat(allKeywords).join(", ").slice(0, 500));
+    setMeta("property", "og:type", "website");
+    setMeta("property", "og:url", SITE_URL);
+    setMeta("property", "og:site_name", "Pranam Mithila");
+
+    const graph = [
+      {
+        "@type": "GroceryStore",
+        "name": "Pranam Mithila",
+        "url": SITE_URL,
+        "telephone": "+91-9288084586",
+        "email": "help@pranammithila.store",
+        "sameAs": [IG_URL],
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Near Hanuman Mandir, Singhiya",
+          "addressLocality": "Singhiya",
+          "addressRegion": "Bihar",
+          "postalCode": "848209",
+          "addressCountry": "IN"
+        },
+        "geo": { "@type": "GeoCoordinates", "latitude": CENTER_LAT, "longitude": CENTER_LNG }
+      },
+      {
+        "@type": "ItemList",
+        "name": "Pranam Mithila Products",
+        "itemListElement": (state.products || []).slice(0, 50).map(function (p, i) {
+          return {
+            "@type": "ListItem",
+            "position": i + 1,
+            "item": {
+              "@type": "Product",
+              "name": p.SeoTitle || p.Name,
+              "description": p.SeoDescription || p.Description || (p.Name + " available for fast delivery in Singhiya on Pranam Mithila."),
+              "image": p.ImageUrl,
+              "sku": p.ProductId,
+              "keywords": p.SeoKeywords || "",
+              "offers": {
+                "@type": "Offer",
+                "priceCurrency": "INR",
+                "price": Number(p.SellingPrice),
+                "availability": isSiteClosed() ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+                "url": SITE_URL
+              }
+            }
+          };
+        })
+      }
+    ];
+
+    let ld = document.getElementById("pm-seo-schema");
+    if (!ld) {
+      ld = document.createElement("script");
+      ld.id = "pm-seo-schema";
+      ld.type = "application/ld+json";
+      document.head.appendChild(ld);
+    }
+    ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
+  }
+
+  /* ---------- Hook into existing Customer Site functions ---------- */
+  const _origRenderHomeAll = renderHome;
+  renderHome = function () {
+    if (isRenderingHome) return;
+    isRenderingHome = true;
+    try {
+      sortCatalogByNearest();
+      _origRenderHomeAll();
+      renderNearestStoreSection();
+      stampShopBannerDistances();
+      injectInstagramPill();
+      syncClosedUI();
+      syncSeoTags(null);
+    } finally {
+      isRenderingHome = false;
+    }
+  };
+
+  const _origUpdateGeoAll = updateGeoBanner;
+  updateGeoBanner = function () {
+    _origUpdateGeoAll();
+    syncClosedUI();
+    renderHome();
+  };
+
+  const _origOpenShopAll = openShop;
+  openShop = function (shopId) {
+    _origOpenShopAll(shopId);
+    syncClosedUI();
+    const s = (state.shops || []).find(x => String(x.ShopId) === String(shopId));
+    syncSeoTags(s || null);
+  };
+
+  renderHome();
+})();
+</script>
