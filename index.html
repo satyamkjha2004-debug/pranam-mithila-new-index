@@ -1688,3 +1688,43 @@ init();
   renderHome();
 })();
 </script>
+<!-- ==================== AUTO-CONVERT GOOGLE DRIVE IMAGE URLS ==================== -->
+<script>
+(function () {
+  function toDirectDriveImg(url) {
+    if (!url || typeof url !== "string") return url;
+    const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([a-zA-Z0-9_-]+)/);
+    return m ? "https://lh3.googleusercontent.com/d/" + m[1] : url;
+  }
+
+  function fixImg(img) {
+    if (!img || img.tagName !== "IMG") return;
+    const raw = img.getAttribute("src") || "";
+    if (raw.includes("drive.google.com")) {
+      img.src = toDirectDriveImg(raw);
+    }
+  }
+
+  function scan(root) {
+    (root || document).querySelectorAll("img").forEach(fixImg);
+  }
+
+  scan();
+  new MutationObserver((mutations) => {
+    mutations.forEach((m) => {
+      if (m.type === "attributes") fixImg(m.target);
+      m.addedNodes.forEach((node) => {
+        if (node.nodeType === 1) {
+          fixImg(node);
+          scan(node);
+        }
+      });
+    });
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["src"]
+  });
+})();
+</script>
