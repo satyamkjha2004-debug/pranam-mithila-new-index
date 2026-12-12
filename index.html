@@ -1728,3 +1728,46 @@ init();
   });
 })();
 </script>
+<!-- ==================== SHOW ACTIVE SHOP & PRODUCT OFFERS ON STOREFRONT ==================== -->
+<script>
+(function () {
+  async function loadCustomerOfferBadges() {
+    const scriptUrl = window.SCRIPT_URL || window.API_URL;
+    if (!scriptUrl) return;
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        body: JSON.stringify({ action: "getScopedOffers" })
+      });
+      const data = await res.json();
+      if (!data || !data.ok || !Array.isArray(data.offers)) return;
+
+      const active = data.offers.filter((o) => o.active && (o.scope === "SHOP" || o.scope === "PRODUCT"));
+      if (!active.length) return;
+
+      const applyBadges = () => {
+        document.querySelectorAll("h2,h3,h4,.shop-name,.product-name").forEach((el) => {
+          if (el.dataset.pmOfferTagged) return;
+          const label = (el.textContent || "").trim().toLowerCase();
+          const match = active.find((o) => label.includes(o.targetName.toLowerCase()));
+          if (match) {
+            el.dataset.pmOfferTagged = "1";
+            const badge = document.createElement("span");
+            badge.style.cssText =
+              "display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;" +
+              "background:linear-gradient(135deg,#0D9488,#801830);color:#fff;font-size:10.5px;font-weight:800;";
+            const offText = match.discountType === "PERCENT" ? match.discountValue + "% OFF" : "₹" + match.discountValue + " OFF";
+            badge.textContent = match.autoApply ? `🏷️ ${offText}` : `🏷️ ${offText} • Code: ${match.code}`;
+            el.appendChild(badge);
+          }
+        });
+      };
+
+      applyBadges();
+      new MutationObserver(applyBadges).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+  }
+
+  loadCustomerOfferBadges();
+})();
+</script>
